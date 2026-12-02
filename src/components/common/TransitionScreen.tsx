@@ -5,22 +5,26 @@ interface TransitionScreenProps {
   quote?: string;
   onComplete: () => void;
   durationMs?: number;
+  waitWhile?: boolean;
 }
 
 export const TransitionScreen: React.FC<TransitionScreenProps> = ({
   label,
+  quote,
   onComplete,
-  durationMs = 600
+  durationMs = 600,
+  waitWhile = false
 }) => {
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
   useEffect(() => {
+    if (waitWhile) return;
     const timer = setTimeout(() => {
       onCompleteRef.current();
     }, durationMs);
     return () => clearTimeout(timer);
-  }, [durationMs]);
+  }, [durationMs, waitWhile]);
 
   return (
     <div className="fixed inset-0 z-50 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] flex flex-col items-center justify-center p-6 text-center transition-opacity duration-300">
@@ -33,10 +37,16 @@ export const TransitionScreen: React.FC<TransitionScreenProps> = ({
         <div className="w-4 h-4 rounded-full bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#65A30D] animate-ping" />
       </div>
 
-      {/* Short 2-5 Word AI Status Line */}
+      {/* Short AI Status Line */}
       <h2 className="text-sm font-mono font-medium uppercase tracking-widest text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">
         {label}
       </h2>
+
+      {quote && (
+        <p className="mt-3 text-xs font-mono text-[#A7A7AD] max-w-md leading-relaxed">
+          {quote}
+        </p>
+      )}
     </div>
   );
 };

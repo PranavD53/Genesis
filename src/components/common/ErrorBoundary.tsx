@@ -47,13 +47,13 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <div className="space-y-2">
-              <span className="text-[10px] uppercase tracking-widest text-red-400 font-bold">
+              <span className="text-xs uppercase tracking-widest text-red-400 font-bold">
                 Application State Recovery
               </span>
               <h2 className="text-xl font-bold text-white tracking-tight">
                 Something went wrong
               </h2>
-              <p className="text-xs text-[#A7A7AD] leading-relaxed">
+              <p className="text-sm text-[#A7A7AD] leading-relaxed">
                 {this.state.error?.message || 'An unexpected rendering error occurred. You can safely reset back to the Genesis workspace.'}
               </p>
             </div>
@@ -61,7 +61,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
                 onClick={this.handleReset}
-                className="flex-1 py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-[#B8A7FF] text-black hover:bg-[#c9bcff] transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-3 px-4 rounded-xl text-sm font-bold uppercase tracking-wider bg-[#B8A7FF] text-black hover:bg-[#c9bcff] transition-all flex items-center justify-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
                 Reload Genesis
@@ -71,7 +71,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   window.location.hash = '';
                   this.setState({ hasError: false, error: null, errorInfo: null });
                 }}
-                className="py-3 px-4 rounded-xl text-xs font-medium text-[#A7A7AD] bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center justify-center gap-2"
+                className="py-3 px-4 rounded-xl text-sm font-medium text-[#A7A7AD] bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center justify-center gap-2"
               >
                 <Home className="w-4 h-4" />
                 Retry

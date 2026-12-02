@@ -4,24 +4,27 @@ import {
   SolutionDetails,
   TargetCustomerDetails,
   VentureState,
-  DerivedVentureInsights,
-  BusinessDNA
+  BusinessDNA,
+  IntakeTurnResponse,
+  IntakeChatMessage,
+  VentureSignal,
+  WeeklyActionItem
 } from '../types/venture';
 import { initialMockVentureState } from '../data/mockVentureData';
+import { BASELINE_COMPANY_ACCOUNTS, buildBaselineRiskMatrix } from '../data/ventureOsCatalog';
+import { fetchMultiAngleWebIntelligence, fetchLiveSignalUpdates } from './searchService';
 
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
 const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY || '';
 
 export type ActiveAIProvider = 'gemini' | 'groq' | 'synthesized-local';
 
-/**
- * Tracks which AI provider is currently serving requests
- */
-export let currentActiveProvider: ActiveAIProvider = GEMINI_API_KEY ? 'gemini' : (GROQ_API_KEY ? 'groq' : 'synthesized-local');
+export let currentActiveProvider: ActiveAIProvider = GEMINI_API_KEY
+  ? 'gemini'
+  : GROQ_API_KEY
+  ? 'groq'
+  : 'synthesized-local';
 
-/**
- * Robust JSON extractor that handles markdown code blocks and raw responses
- */
 function extractJson(text: string): any {
   try {
     return JSON.parse(text.trim());
@@ -46,25 +49,17 @@ function extractJson(text: string): any {
   throw new Error('Unable to extract valid JSON from model response');
 }
 
-/**
- * Call Gemini Flash (gemini-flash-latest)
- */
-async function callGemini(prompt: string, apiKey: string): Promise<string> {
+async function callGemini(prompt: string, apiKey: string, jsonMode = true): Promise<string> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`;
 
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      contents: [
-        {
-          parts: [{ text: prompt }]
-        }
-      ],
-      generationConfig: {
-        temperature: 0.35,
-        responseMimeType: 'application/json'
-      }
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: jsonMode
+        ? { temperature: 0.35, responseMimeType: 'application/json' }
+        : { temperature: 0.55 }
     })
   });
 
@@ -79,13 +74,9 @@ async function callGemini(prompt: string, apiKey: string): Promise<string> {
   return rawText;
 }
 
-/**
- * Call Groq (openai/gpt-oss-120b with qwen/qwen3.8-27b fallback)
- */
-async function callGroq(prompt: string, apiKey: string): Promise<string> {
+async function callGroq(prompt: string, apiKey: string, jsonMode = true): Promise<string> {
   const url = 'https://api.groq.com/openai/v1/chat/completions';
   const models = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'];
-
   let lastError: any = null;
 
   for (const model of models) {
@@ -101,12 +92,14 @@ async function callGroq(prompt: string, apiKey: string): Promise<string> {
           messages: [
             {
               role: 'system',
-              content: 'You are an elite VC Principal, startup builder and venture strategist. Always reply in valid, well-formed JSON matching the required schema.'
+              content: jsonMode
+                ? 'You are an elite Venture Operating System Architect, CFO, and Startup Legal/Execution Strategist. Always reply in valid, well-formed JSON matching the required schema.'
+                : 'You are an elite, proactive startup cofounder and Venture Operating System Strategist. Be direct, practical, and clear.'
             },
             { role: 'user', content: prompt }
           ],
-          response_format: { type: 'json_object' },
-          temperature: 0.35
+          ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+          temperature: jsonMode ? 0.35 : 0.55
         })
       });
 
@@ -128,14 +121,10 @@ async function callGroq(prompt: string, apiKey: string): Promise<string> {
   throw lastError || new Error('All Groq models failed');
 }
 
-/**
- * Dual-API Router: Calls Gemini first, automatically falls back to Groq if quota or error happens
- */
-async function executeDualPrompt(prompt: string): Promise<string> {
-  // 1. Try Gemini if key is present
+async function executeDualPrompt(prompt: string, jsonMode = true): Promise<string> {
   if (GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 0) {
     try {
-      const result = await callGemini(prompt, GEMINI_API_KEY.trim());
+      const result = await callGemini(prompt, GEMINI_API_KEY.trim(), jsonMode);
       currentActiveProvider = 'gemini';
       return result;
     } catch (geminiError: any) {
@@ -143,10 +132,9 @@ async function executeDualPrompt(prompt: string): Promise<string> {
     }
   }
 
-  // 2. Try Groq fallback if key is present
   if (GROQ_API_KEY && GROQ_API_KEY.trim().length > 0) {
     try {
-      const result = await callGroq(prompt, GROQ_API_KEY.trim());
+      const result = await callGroq(prompt, GROQ_API_KEY.trim(), jsonMode);
       currentActiveProvider = 'groq';
       return result;
     } catch (groqError: any) {
@@ -154,13 +142,146 @@ async function executeDualPrompt(prompt: string): Promise<string> {
     }
   }
 
-  // 3. Neither key worked or available
   currentActiveProvider = 'synthesized-local';
   throw new Error('NO_API_KEYS_AVAILABLE');
 }
 
 /**
- * Generate Complete 7-Stage Venture Intelligence Pipeline
+ * Conversational Prompt Intake Engine:
+ * 1. Reads the founder's free-form prompt history
+ * 2. Extracts all venture attributes (idea, industry, location, budget, skills, team, goal, problem, customer)
+ * 3. Prompts the founder naturally (NO checkboxes/forms) for remaining requirements before building the Venture OS
+ */
+export async function conductConversationalIntake(
+  chatHistory: IntakeChatMessage[],
+  currentSnapshot: {
+    startupDetails: StartupDetails;
+    problem: ProblemDetails;
+    solution: SolutionDetails;
+    targetCustomers: TargetCustomerDetails;
+  }
+): Promise<IntakeTurnResponse> {
+  const userTurns = chatHistory.filter(m => m.role === 'user').length;
+  const transcript = chatHistory
+    .map(m => `${m.role === 'user' ? 'FOUNDER' : 'GENESIS'}: ${m.content}`)
+    .join('\n');
+
+  const prompt = `
+You are Genesis, an AI Venture Operating System Cofounder guiding a founder through natural conversational intake.
+CRITICAL UX RULE: Never output forms, checkboxes, or questionnaires with bullet/radio lists. Always respond as ONE natural, warm, intelligent cofounder prompt.
+
+CONVERSATION SO FAR (User Turns: ${userTurns}):
+${transcript}
+
+CURRENTLY EXTRACTED STATE:
+${JSON.stringify(currentSnapshot)}
+
+YOUR JOB ON THIS TURN:
+1. Extract EVERY concrete detail the founder has stated or clearly implied across startupDetails, problem, solution, and targetCustomers. Preserve existing non-empty fields unless the founder corrected them.
+2. Check what critical launch requirements are STILL missing to run an accurate 11-dimension Risk Audit, 12–24 Month Cash Forecast, Legal/DPIIT Resources Checklist, Location Analysis, and 90-Day Weekly Plan:
+   - Target Launch Location / Jurisdiction (e.g., city/country, India vs global)
+   - Available Starting Budget / Capital & Venture Horizon
+   - Target First Customer Segment (who pays first)
+   - Solo founder vs. Co-founders & Current Skills
+   - 90-Day Goal (e.g., first 10 paying customers / MVP / pre-orders)
+3. Compose "assistantReply":
+   - Briefly reflect back 1-2 sentences showing what you clearly understood from their prompt (so they feel heard).
+   - If key parameters (especially location, budget, customer segment, skills/team, or 90-day goal) are still missing AND User Turns < 3, ask ONE concise, conversational follow-up prompt weaving the 2-4 missing questions smoothly into a friendly paragraph so the user can answer in one reply. Set "isReadyToBuild": false (unless they already answered everything thoroughly on turn 1!).
+   - If the user has provided rich details OR User Turns >= 2 and all essentials are covered, set "isReadyToBuild": true and say clearly in "assistantReply" that you now have everything needed to generate their complete Venture Operating System (or ask if they'd like to add one final detail before launching).
+
+SCHEMA (JSON ONLY):
+{
+  "assistantReply": "Concise conversational cofounder message acknowledging extracted details and asking naturally for any missing requirements (or confirming readiness to launch).",
+  "isReadyToBuild": true | false,
+  "readinessScore": 0-100,
+  "capturedHighlights": ["3-6 crisp pill labels of what Genesis captured so far, e.g. 'Location: Bengaluru', 'Budget: ₹10L'"],
+  "missingSummary": ["short labels of any remaining optional/recommended details if any"],
+  "extracted": {
+    "startupDetails": {
+      "name": "Venture name or clean working title",
+      "idea": "Clear 1-line core idea",
+      "industry": "Industry/Sector",
+      "stage": "Concept" | "Prototype" | "Early Traction" | "Growth",
+      "location": "City/Country or empty string if unknown",
+      "scope": "Geographic/operational scope",
+      "duration": "Venture horizon (default 12–24 Months if unknown)",
+      "initialBudget": "Stated budget or empty string if unknown",
+      "founderSkills": "Founder skills if mentioned",
+      "teamStructure": "Solo or Co-founders if mentioned",
+      "goal90Day": "90-day objective if mentioned"
+    },
+    "problem": {
+      "statement": "Core customer problem",
+      "currentWorkarounds": "Current alternatives or manual habits"
+    },
+    "solution": {
+      "proposedSolution": "Product or service solution",
+      "valueProposition": "Primary measurable benefit"
+    },
+    "targetCustomers": {
+      "primarySegment": "Who pays first",
+      "buyerPersona": "Buyer decision-maker",
+      "operationalConstraints": "Real-world constraints"
+    }
+  }
+}
+`;
+
+  try {
+    const raw = await executeDualPrompt(prompt, true);
+    const parsed = extractJson(raw);
+
+    return {
+      assistantReply:
+        parsed.assistantReply ||
+        'I have captured your core business idea! Could you share where you plan to launch (city/country), your starting budget, whether you are building solo or with co-founders, and your 90-day goal?',
+      isReadyToBuild: Boolean(parsed.isReadyToBuild),
+      readinessScore: typeof parsed.readinessScore === 'number' ? parsed.readinessScore : userTurns >= 2 ? 90 : 45,
+      capturedHighlights: Array.isArray(parsed.capturedHighlights) ? parsed.capturedHighlights : [],
+      missingSummary: Array.isArray(parsed.missingSummary) ? parsed.missingSummary : [],
+      extracted: parsed.extracted || {
+        startupDetails: {},
+        problem: {},
+        solution: {},
+        targetCustomers: {}
+      }
+    };
+  } catch (err) {
+    console.warn('Conversational intake fallback triggered:', err);
+    const combinedText = chatHistory.filter(m => m.role === 'user').map(m => m.content).join(' ');
+    const ready = userTurns >= 2;
+
+    return {
+      assistantReply: ready
+        ? 'Thanks — I now have enough context across your idea, target market, and launch parameters. Click "Launch Venture Operating System" below to generate your complete risk survey, 12–24 month cash forecast, resources & accounts kit, and 90-day plan!'
+        : `Got it — I understand your core idea around "${combinedText.slice(0, 90)}${combinedText.length > 90 ? '...' : ''}". To tailor your risk audit, 12–24 month cash forecast, legal setup, and 90-day launch plan, tell me in one reply: where do you want to launch (city/country), what is your initial budget, are you solo or with co-founders (and your skills), and who is your first paying customer?`,
+      isReadyToBuild: ready,
+      readinessScore: ready ? 85 : 40,
+      capturedHighlights: [`Core Idea captured`, `Stage: Concept`],
+      missingSummary: ready ? [] : ['Location', 'Budget', 'Team & Skills', 'First Customer'],
+      extracted: {
+        startupDetails: {
+          idea: currentSnapshot.startupDetails.idea || combinedText.slice(0, 140),
+          description: combinedText,
+          stage: 'Concept'
+        },
+        problem: { statement: currentSnapshot.problem.statement || combinedText },
+        solution: { proposedSolution: currentSnapshot.solution.proposedSolution || combinedText },
+        targetCustomers: {}
+      }
+    };
+  }
+}
+
+/**
+ * Generate Complete Venture Operating System
+ * Surveys:
+ * - Validation Sprint & Lean Blueprint ("From idea to operating business in 90 days")
+ * - 11-Area Risk & Survival Matrix
+ * - 5-Pillar Resources + Accounts Checklist + India DPIIT/SISFS
+ * - 8-Stage Practical Sequence + 90-Day Weekly Actions + Next Highest-Impact Action
+ * - Market, Launch Locations, Competitors & Peer Network ROI
+ * - 12-24 Month Cash Forecast, Budget Estimation, Loans/VCs, Marketing & Sustainability
  */
 export async function generateFullVentureAnalysis(data: {
   startupDetails: StartupDetails;
@@ -168,134 +289,363 @@ export async function generateFullVentureAnalysis(data: {
   solution: SolutionDetails;
   targetCustomers: TargetCustomerDetails;
 }): Promise<VentureState> {
+  let liveSearchContext = '';
+  let liveBenchmarks: any = undefined;
+  try {
+    const bundle = await fetchMultiAngleWebIntelligence({
+      ventureName: data.startupDetails.name,
+      industry: data.startupDetails.industry || 'Services / SaaS',
+      problem: data.problem.statement,
+      location: data.startupDetails.location,
+      scope: data.startupDetails.scope
+    });
+
+    const parts: string[] = [];
+    if (bundle.competitors && bundle.competitors.sources.length > 0) {
+      parts.push(
+        `LIVE PEER BUSINESSES & COMPETITORS (${bundle.competitors.provider.toUpperCase()}):\n` +
+          (bundle.competitors.summary ? `- Summary: "${bundle.competitors.summary}"\n` : '') +
+          bundle.competitors.sources
+            .map(s => `  * ${s.title}: "${s.snippet.slice(0, 180)}" (${s.url})`)
+            .join('\n')
+      );
+    }
+
+    if (bundle.locationsAndFunding && bundle.locationsAndFunding.sources.length > 0) {
+      parts.push(
+        `LIVE LOCATIONS, LOANS, VCs & RESOURCES (${bundle.locationsAndFunding.provider.toUpperCase()}):\n` +
+          (bundle.locationsAndFunding.summary ? `- Summary: "${bundle.locationsAndFunding.summary}"\n` : '') +
+          bundle.locationsAndFunding.sources
+            .map(s => `  * ${s.title}: "${s.snippet.slice(0, 180)}" (${s.url})`)
+            .join('\n')
+      );
+    }
+
+    if (bundle.macroAndNews) {
+      const m = bundle.macroAndNews;
+      const macroLines: string[] = [];
+      if (m.macro?.fedFundsRate) macroLines.push(`FRED Federal Funds Benchmark Rate: ${m.macro.fedFundsRate} (${m.macro.observationDate})`);
+      if (m.sectorBenchmark) macroLines.push(`Alpha Vantage Sector Benchmark (${m.sectorBenchmark.symbol} - ${m.sectorBenchmark.sectorName}): ${m.sectorBenchmark.price} (${m.sectorBenchmark.changePercent})`);
+      if (m.newsArticles.length > 0) {
+        macroLines.push(`NewsAPI Live Headlines:\n` + m.newsArticles.map(a => `  * [${a.source}] ${a.title} (${a.url})`).join('\n'));
+      }
+      if (macroLines.length > 0) {
+        parts.push(`LIVE MACRO, SECTOR BENCHMARKS & BREAKING NEWS:\n${macroLines.join('\n')}`);
+      }
+
+      liveBenchmarks = {
+        fedFundsRate: m.macro?.fedFundsRate,
+        sectorSymbol: m.sectorBenchmark?.symbol,
+        sectorName: m.sectorBenchmark?.sectorName,
+        sectorPrice: m.sectorBenchmark?.price,
+        sectorChange: m.sectorBenchmark?.changePercent,
+        newsHeadlines: m.newsArticles.map(a => ({ title: a.title, url: a.url, source: a.source }))
+      };
+    }
+
+    if (parts.length > 0) {
+      liveSearchContext = `\nREAL-TIME WEB INTELLIGENCE GROUNDING:\n${parts.join('\n\n')}\n(Use real verified businesses, URLs, macro rates, news, and funding schemes found above.)\n`;
+    }
+  } catch (err) {
+    console.warn('Live search grounding notice:', err);
+  }
+
+  const today = new Date().toISOString().split('T')[0];
+  const loc = data.startupDetails.location || 'India';
+  const isIndia = /india|bengaluru|bangalore|mumbai|delhi|hyderabad|chennai|pune|kolkata|ahmedabad|noida|gurugram|jaipur/i.test(
+    loc + ' ' + (data.startupDetails.initialBudget || '')
+  );
+
   const prompt = `
-You are the Genesis Venture Intelligence Engine. Analyze this startup idea thoroughly as an elite venture capital partner and enterprise startup architect.
+You are the Genesis Venture Operating System Engine.
+Mission: Take this founder "From idea to operating business in 90 days" with practical execution, strict cash discipline, lean validation before heavy spending, and complete risk/resource readiness.
+${liveSearchContext}
+FOUNDER INPUTS:
+- Venture Name: "${data.startupDetails.name || 'New Venture'}"
+- Core Idea: "${data.startupDetails.idea || data.solution.proposedSolution || 'Venture Concept'}"
+- Industry: "${data.startupDetails.industry || 'Services / Digital Business'}"
+- Target Location / Jurisdiction: "${loc}"
+- Business Scope: "${data.startupDetails.scope || 'Focused first customer wedge before broad expansion'}"
+- Venture Duration / Horizon: "${data.startupDetails.duration || '12–24 Months (90-Day Operating Launch)'}"
+- Budget / Capital Input: "${data.startupDetails.initialBudget || 'Determine lean validation budget'}"
+- Founder Skills & Team: "${data.startupDetails.founderSkills || 'Founder-led execution'} (${data.startupDetails.teamStructure || 'Lean early team'})"
+- 90-Day Goal: "${data.startupDetails.goal90Day || 'Validate demand, incorporate cleanly, ship MVP & get first paying customers'}"
+- Problem: "${data.problem.statement || 'Real customer workflow friction'}"
+- Current Workarounds: "${data.problem.currentWorkarounds || 'Manual tools and fragmented providers'}"
+- Solution: "${data.solution.proposedSolution || 'Focused product/service workflow'}"
+- Value Proposition: "${data.solution.valueProposition || 'Clear ROI & faster execution'}"
+- Primary Target Customer: "${data.targetCustomers.primarySegment || 'Focused initial buyer segment'}"
+- Buyer Persona: "${data.targetCustomers.buyerPersona || 'Decision maker'}"
+- Operational Constraints: "${data.targetCustomers.operationalConstraints || 'Lean capital, rapid payback needed'}"
 
-STARTUP PROFILE:
-- Venture Name: "${data.startupDetails.name || 'Untitled Venture'}"
-- Sector / Industry: "${data.startupDetails.industry || 'Technology / B2B SaaS'}"
-- Development Stage: "${data.startupDetails.stage || 'Concept'}"
-- Location / Target Region: "${data.startupDetails.location || 'Global'}"
+IMPORTANT RULES:
+- Use local currency matching "${loc}" (₹ Lakhs/Cr if India, $ if US/Global).
+- Tailor EVERY item specifically to this exact venture—no generic filler.
+- In "fullRiskMatrix", output ALL 11 exact areas: "Market", "Financial", "Product", "Operations", "People", "Legal and compliance", "Sales and marketing", "Competition", "Funding and investors", "Reputation", "Personal".
+- Emphasize lean validation FIRST ("do not spend heavily on offices, branding, or advanced features before customers pay").
+- If jurisdiction is in India (${isIndia}), provide accurate Startup India Portal, DPIIT recognition, SISFS, and CGTMSE/entity guidance.
 
-PROBLEM SPECIFICATION:
-- Problem Statement: "${data.problem.statement || 'Friction in traditional workflows'}"
-- Affected Audience: "${data.problem.affectedAudience || 'Core market users'}"
-- Operational Context: "${data.problem.context || 'Legacy operational methods'}"
-- Current Workarounds / Alternatives: "${data.problem.currentWorkarounds || 'Spreadsheets, manual processes'}"
-
-SOLUTION SPECIFICATION:
-- Proposed Solution: "${data.solution.proposedSolution || 'Automated modern digital solution'}"
-- Core Features: ${JSON.stringify(data.solution.coreFeatures || [])}
-- Primary Value Proposition: "${data.solution.valueProposition || 'High ROI & efficiency gain'}"
-
-CUSTOMER SPECIFICATION:
-- Primary Segment: "${data.targetCustomers.primarySegment || 'SMBs & Enterprise'}"
-- Buyer Persona: "${data.targetCustomers.buyerPersona || 'Decision Maker / Department Lead'}"
-- Core Needs: ${JSON.stringify(data.targetCustomers.coreNeeds || [])}
-- Operational Constraints: "${data.targetCustomers.operationalConstraints || 'Low training tolerance, tight margins'}"
-
-TASK:
-Synthesize an authoritative, realistic, and fully interconnected Venture Analysis JSON matching the exact schema below. Ensure all figures (TAM/SAM/SOM, currency, break-even months, OpEx, capital, competitor nodes) are tailored to this exact business and geography.
-
-SCHEMA REQUIREMENTS (JSON ONLY):
+SCHEMA (JSON ONLY):
 {
   "businessDNA": {
     "coreAttributes": {
       "problemSummary": "1-line crisp problem summary",
       "solutionSummary": "1-line crisp solution summary",
-      "targetCustomerSummary": "1-line customer segment summary",
-      "valuePropSummary": "1-line value proposition summary",
-      "industrySector": "Industry sector category",
-      "primaryRevenueModel": "Specific revenue pricing model (e.g. $49/mo SaaS, 2% GMV transaction fee, etc.)"
+      "targetCustomerSummary": "1-line focused beachhead segment ('who to serve first')",
+      "valuePropSummary": "1-line outcome-oriented value proposition",
+      "industrySector": "Specific sector",
+      "primaryRevenueModel": "Specific revenue & pricing structure"
     },
-    "assumptions": ["3 critical assumptions that must be true for this venture"],
-    "constraints": ["2 major regulatory or operational friction points"],
+    "assumptions": ["3 critical testable assumptions"],
+    "constraints": ["2 real operational or regulatory constraints"],
     "isConstructed": true,
-    "lastUpdated": "${new Date().toISOString().split('T')[0]}"
+    "lastUpdated": "${today}"
   },
   "derivedInsights": {
-    "problemInsight": "High-conviction analytical thesis on why this problem represents an urgent opportunity.",
-    "customerInsight": "Analysis of the initial beachhead customer segment.",
-    "marketThesis": "Quantitative summary of market capture and growth opportunity.",
-    "positioningGap": "Strategic breakdown of where Genesis positions this venture relative to alternatives.",
-    "monetizationFlow": "Mechanics of converting user value into scalable recurring revenue.",
-    "economicOutlook": "Unit economics and capital efficiency verdict.",
-    "baseRunway": "Estimated runway and milestone achievable with initial seed capital.",
+    "problemInsight": "High-conviction thesis on why this problem is urgent.",
+    "customerInsight": "Why starting with this narrow beachhead beats targeting 'everyone'.",
+    "marketThesis": "Quantitative market capture and growth thesis.",
+    "positioningGap": "Exact defensible positioning gap vs. existing players.",
+    "monetizationFlow": "How customer value converts to profitable cash flow.",
+    "economicOutlook": "Unit economics & lean cash survival verdict.",
+    "baseRunway": "12–24 month runway & burn discipline summary.",
     "verdict": "PROMISING" | "REQUIRES REFINEMENT" | "HIGH RISK",
-    "verdictRationale": "Thorough VC-grade justification for the verdict.",
-    "keyStrength": "Single greatest unfair advantage or moat.",
-    "keyConstraint": "Single biggest existential bottleneck to solve.",
-    "nextActions": [
-      "Priority Action Item 1 (specific to venture)",
-      "Priority Action Item 2 (specific to venture)",
-      "Priority Action Item 3 (specific to venture)"
+    "verdictRationale": "Candid, grounded operator/VC verdict justification.",
+    "keyStrength": "Single greatest defensible edge.",
+    "keyConstraint": "Single biggest execution/survival risk to watch.",
+    "nextHighestImpactAction": "THE #1 highest-impact action the founder must execute in the next 48 hours.",
+    "nextActions": ["Priority Action 1", "Priority Action 2", "Priority Action 3"]
+  },
+  "validationSprint": {
+    "interviewQuestions": [
+      "Non-leading customer discovery question 1",
+      "Discovery question 2 focused on current spend/workarounds",
+      "Pre-order / willingness-to-pay commitment question 3",
+      "Onboarding friction question 4"
+    ],
+    "landingPageHeadline": "Clear outcome-driven hero headline for smoke test",
+    "landingPageSubheadline": "1-line offer + pricing clarity",
+    "ctaOffer": "Specific pilot/pre-order CTA button text",
+    "pricingExperiments": [
+      { "tierName": "Starter / Pilot Offer", "price": "Specific price", "targetSegment": "First adopters", "testHypothesis": "What this validates" },
+      { "tierName": "Core Recurring Plan", "price": "Specific price", "targetSegment": "Standard buyers", "testHypothesis": "Margin & retention target" }
+    ],
+    "validationScorecard": [
+      { "metric": "Customer Interviews Completed", "targetThreshold": "20–50 Interviews", "whyItMatters": "Validates problem urgency" },
+      { "metric": "Paid Pilot / Pre-Order Conversion", "targetThreshold": ">= 20% of qualified leads", "whyItMatters": "Proves willingness to pay before building big" },
+      { "metric": "CAC Payback & Early Retention", "targetThreshold": "< 3 Months payback", "whyItMatters": "Protects cash runway" }
     ]
   },
   "marketAnalysis": {
-    "tam": "Estimated Total Addressable Market with currency (e.g. $14.2B / ₹18,000 Cr)",
-    "sam": "Estimated Serviceable Addressable Market with currency",
-    "som": "Estimated Serviceable Obtainable Market with currency",
-    "attractivenessAssessment": "Crisp evaluation of market timing and growth velocity"
+    "tam": "TAM with currency",
+    "sam": "SAM with currency",
+    "som": "SOM with currency",
+    "cagr": "Annual growth %",
+    "demandDriver": "Primary macro/local demand catalyst",
+    "attractivenessAssessment": "Timing & entry window assessment",
+    "trajectory": [
+      { "year": "Year 1", "marketValue": "Y1 reachable value", "heightPercent": 35 },
+      { "year": "Year 2", "marketValue": "Y2 reachable value", "heightPercent": 62 },
+      { "year": "Year 3", "marketValue": "Y3 reachable value", "heightPercent": 90 }
+    ],
+    "recommendedLocations": [
+      { "place": "Best launch city/zone 1", "costTier": "Low Cost" | "Moderate" | "High Cost", "demandLevel": "High Demand" | "Growing" | "Niche", "rationale": "Cost vs demand fit" },
+      { "place": "Alternative launch zone 2", "costTier": "Low Cost" | "Moderate" | "High Cost", "demandLevel": "High Demand" | "Growing" | "Niche", "rationale": "Cost-efficient pilot fit" },
+      { "place": "Expansion zone 3", "costTier": "Low Cost" | "Moderate" | "High Cost", "demandLevel": "High Demand" | "Growing" | "Niche", "rationale": "Scale phase hub" }
+    ]
   },
   "competitorAnalysis": {
-    "positioningSummary": "Spatial positioning overview against direct competitors, incumbents, and workarounds.",
+    "positioningSummary": "Spatial positioning overview.",
     "competitorNodes": [
-      { "name": "Actual alternative tool or workaround", "type": "basic", "label": "Reactive or low-tier solution" },
-      { "name": "${data.startupDetails.name || 'This Venture'}", "type": "genesis", "label": "Differentiated high-value position" },
-      { "name": "Actual incumbent / enterprise vendor in this sector", "type": "enterprise", "label": "High cost / complex" }
+      { "name": "Manual/basic workaround", "type": "basic", "label": "Weakness" },
+      { "name": "${data.startupDetails.name || 'This Venture'}", "type": "genesis", "label": "Differentiated execution" },
+      { "name": "Major incumbent", "type": "enterprise", "label": "High price / rigid" }
+    ],
+    "peerNetwork": [
+      { "name": "Existing real business 1", "demandLevel": "Demand level", "estimatedRoi": "Typical margin/ROI", "businessModel": "Operating model", "takeaway": "Differentiation takeaway", "url": "" },
+      { "name": "Existing real business 2", "demandLevel": "Demand level", "estimatedRoi": "Typical margin/ROI", "businessModel": "Operating model", "takeaway": "Execution takeaway", "url": "" },
+      { "name": "Existing real business 3", "demandLevel": "Demand level", "estimatedRoi": "Typical margin/ROI", "businessModel": "Operating model", "takeaway": "Channel takeaway", "url": "" }
     ]
   },
   "businessModel": {
-    "flowSteps": [
-      "Target customer segment",
-      "Value proposition delivery",
-      "Operational efficiency gain",
-      "Demonstrable ROI",
-      "Recurring revenue capture"
+    "flowSteps": ["Focused Customer", "Urgent Problem", "Lean Service/Product", "Measured ROI", "Recurring Revenue"],
+    "summary": "Executive business model summary",
+    "serviceModel": "Exact product/service operating model",
+    "revenueStreams": [
+      { "stream": "Core Revenue Stream", "pricing": "Price point", "marginType": "Gross margin %" },
+      { "stream": "Secondary / Add-on Stream", "pricing": "Price point", "marginType": "Margin profile" }
     ],
-    "summary": "Summary of recurring economics, customer acquisition channel, and unit margins."
+    "marketingStrategy": {
+      "primaryHook": "Primary ad/outreach hook",
+      "channels": [
+        { "channel": "Channel 1 (Direct / WhatsApp / Outbound)", "format": "Direct audit / demo", "budgetShare": "40%", "estimatedCac": "Est CAC", "tactic": "Low-budget pilot test" },
+        { "channel": "Channel 2 (Google Search / Business / Meta)", "format": "Intent / reels test", "budgetShare": "35%", "estimatedCac": "Est CAC", "tactic": "Small-budget channel validation" },
+        { "channel": "Channel 3 (Partnerships / Referrals)", "format": "Channel partner", "budgetShare": "25%", "estimatedCac": "Est CAC", "tactic": "Repeatable referral loop" }
+      ]
+    },
+    "helpfulResources": [
+      { "name": "Key Registration / Compliance Portal", "category": "Regulatory / Legal", "purpose": "Formation & tax compliance", "url": "" },
+      { "name": "Funding / Scheme Portal", "category": "Funding / Grant", "purpose": "Non-dilutive grant / loan access", "url": "" },
+      { "name": "Core Tech / Payment Stack", "category": "Tech / Tooling", "purpose": "MVP, payments & bookkeeping", "url": "" },
+      { "name": "Advisor / Incubator Network", "category": "Ecosystem / Network", "purpose": "Vetted CA, lawyer & mentor access", "url": "" }
+    ],
+    "sustainableGrowth": {
+      "sustainabilityPractice": "Resource-light operations, waste reduction & cash discipline",
+      "retentionEngine": "Ongoing operational dependency & quality SLAs keeping churn low",
+      "acquisitionStrategy": "Repeatable low-CAC acquisition after unit economics are proven"
+    }
   },
   "financialProfile": {
-    "baseRunway": "12-18 Months",
+    "baseRunway": "12–24 Months Cash Horizon",
     "baseVenueTarget": 100,
-    "capitalRequired": "Recommended seed funding required (e.g. $250k / ₹50 Lakhs)",
+    "capitalRequired": "Lean initial capital with currency",
+    "durationHorizon": "${data.startupDetails.duration || '12–24 Months'}",
+    "budgetBreakdown": [
+      { "category": "MVP Product & Core Setup", "amount": "Currency amount", "sharePercent": 30, "note": "Keep MVP lean—avoid premature overbuilding" },
+      { "category": "Small-Budget Channel & Marketing Tests", "amount": "Currency amount", "sharePercent": 20, "note": "Test CAC & conversion before scaling spend" },
+      { "category": "Operations, Delivery & Runway Buffer", "amount": "Currency amount", "sharePercent": 38, "note": "Protects 12–24m cash survival" },
+      { "category": "Incorporation, Tax, IP & Reserve", "amount": "Currency amount", "sharePercent": 12, "note": "Entity, bank, accounting, CA/legal & reserve" }
+    ],
+    "profitProjection": {
+      "monthlyRevenue": "Target MRR at scale",
+      "monthlyOpEx": "Lean OpEx",
+      "monthlyNetProfit": "Projected monthly net profit",
+      "grossMarginPercent": "Est. gross margin %",
+      "burnRate": "Monthly pre-break-even burn",
+      "paybackPeriod": "CAC payback months",
+      "roiEstimate": "Projected capital efficiency / ROI",
+      "revenueFillPercent": 72,
+      "opexFillPercent": 48,
+      "milestones": ["M1–3: Validate & MVP", "M4–6: First Customers", "M7–12: Break-Even", "M13–24: Scale"]
+    },
+    "cashForecast12to24Months": [
+      { "period": "Months 1–3 (Validate & MVP)", "revenue": "Est. revenue", "burnOrProfit": "Est. net burn", "milestone": "20-50 interviews + thin MVP + first pilots" },
+      { "period": "Months 4–6 (Incorporate & Sell)", "revenue": "Est. revenue", "burnOrProfit": "Est. net burn/cashflow", "milestone": "Entity setup + repeatable paid conversions" },
+      { "period": "Months 7–12 (Break-Even Target)", "revenue": "Est. revenue", "burnOrProfit": "Est. net cashflow", "milestone": "Unit economics proven + SOPs active" },
+      { "period": "Months 13–24 (Deliberate Scale)", "revenue": "Est. revenue", "burnOrProfit": "Est. net profit", "milestone": "Expanded channels / deliberate capital" }
+    ],
+    "fundingOptions": [
+      { "type": "Government Grant", "providers": "Regional startup schemes (e.g. Startup India SISFS if India)", "amountRange": "Grant range", "fitReason": "Non-dilutive PoC & market entry support" },
+      { "type": "Bank / Startup Loan", "providers": "Bank / Credit Guarantee / MSME working capital", "amountRange": "Loan range", "fitReason": "Requires business plan, expense sheet & 2-yr projections" },
+      { "type": "Venture Capital / Angel", "providers": "Sector angels / seed funds", "amountRange": "Equity range", "fitReason": "Raise deliberately only once unit economics & milestones are clear" }
+    ],
     "scenarios": [
-      { "name": "Conservative", "growth": "Target units/accounts", "breakEvenMonths": 18 },
-      { "name": "Base Expansion", "growth": "Target units/accounts", "breakEvenMonths": 14 },
-      { "name": "Aggressive Scale", "growth": "Target units/accounts", "breakEvenMonths": 10 }
+      { "name": "Conservative", "growth": "Lean customer target", "breakEvenMonths": 16 },
+      { "name": "Base Expansion", "growth": "Base customer target", "breakEvenMonths": 11 },
+      { "name": "Aggressive Scale", "growth": "High-growth target", "breakEvenMonths": 7 }
     ]
   },
   "riskOpportunity": {
     "topRisks": [
-      { "title": "Top Risk 1", "mitigation": "Actionable, concrete mitigation strategy" },
-      { "title": "Top Risk 2", "mitigation": "Actionable, concrete mitigation strategy" },
-      { "title": "Top Risk 3", "mitigation": "Actionable, concrete mitigation strategy" }
+      { "title": "Primary Existential Risk", "mitigation": "Concrete mitigation" },
+      { "title": "Cash Burn & Runway Risk", "mitigation": "12-24m forecast & personal/business bank separation" }
+    ],
+    "fullRiskMatrix": [
+      { "area": "Market", "severity": "Critical", "risksChallenges": "Venture-specific market/PMF/competition risk", "whatToDo": "Exact validation & willingness-to-pay step" },
+      { "area": "Financial", "severity": "Critical", "risksChallenges": "Venture-specific cash/cost/pricing/fundraising risk", "whatToDo": "12-24m forecast, separate finances, track monthly burn & runway" },
+      { "area": "Product", "severity": "High", "risksChallenges": "Venture-specific overbuilding/quality/security risk", "whatToDo": "Ship narrow MVP, gather feedback, prioritize only validated features" },
+      { "area": "Operations", "severity": "High", "risksChallenges": "Venture-specific supplier/delivery/capacity risk", "whatToDo": "Document core workflows, backup suppliers, clear refund/support SOPs" },
+      { "area": "People", "severity": "Medium", "risksChallenges": "Venture-specific founder conflict/hiring/equity risk", "whatToDo": "Written founder agreement, vesting, clear roles & decision rules" },
+      { "area": "Legal and compliance", "severity": "High", "risksChallenges": "Venture-specific entity/tax/license/IP/privacy risk", "whatToDo": "Engage CA/lawyer for formation, contracts, tax/GST, IP & compliance" },
+      { "area": "Sales and marketing", "severity": "High", "risksChallenges": "Venture-specific CAC/positioning/conversion risk", "whatToDo": "Test channels with small budgets; track CAC, conversion, retention & payback" },
+      { "area": "Competition", "severity": "Medium", "risksChallenges": "Venture-specific incumbent/price war risk", "whatToDo": "Defend via niche service quality, speed, brand & distribution" },
+      { "area": "Funding and investors", "severity": "Medium", "risksChallenges": "Venture-specific dilution/terms/distraction risk", "whatToDo": "Raise only what is needed with clear milestones and clean records" },
+      { "area": "Reputation", "severity": "Medium", "risksChallenges": "Venture-specific reviews/defects/claims/incident risk", "whatToDo": "Set quality standards, respond fast to complaints & prepare crisis SOP" },
+      { "area": "Personal", "severity": "Medium", "risksChallenges": "Venture-specific burnout/income/isolation risk", "whatToDo": "Ring-fence personal runway, use peer support & set milestone checkpoints" }
     ]
   },
+  "launchKit": {
+    "recommendedEntity": "Best legal entity choice for this venture & jurisdiction (e.g. Proprietorship / LLP / Pvt Ltd)",
+    "registrationSteps": ["Step 1", "Step 2", "Step 3", "Step 4"],
+    "brandBrief": "1-2 sentence positioning & tone of voice brief",
+    "websiteHeroCopy": "Ready-to-publish landing page hero copy",
+    "salesPitchOneLiner": "Crisp 1-sentence pitch",
+    "coldOutreachTemplate": "Ready-to-send outreach email/message to first customers",
+    "invoiceAndContractNotes": "Payment gateway, invoicing, refund policy & contract recommendation",
+    "customerOnboardingFlow": ["Step 1: Intake", "Step 2: Delivery", "Step 3: Outcome check"],
+    "indiaSupport": {
+      "isApplicable": ${isIndia},
+      "dpiitGuidance": "Startup India & DPIIT registration advice tailored to this venture",
+      "schemes": ["Startup India Seed Fund Scheme (SISFS)", "Credit Guarantee Scheme (CGSS)", "MAARG Mentorship"]
+    }
+  },
+  "resourcesChecklist": {
+    "foundationSummary": "Specific entity, founder agreement, registered address & IP recommendations for this venture",
+    "bankingAndTaxSummary": "Business bank account, bookkeeping software, tax/GST & insurance recommendations",
+    "growthStackSummary": "Domain/company email, website, CRM, analytics, marketing accounts & support setup",
+    "productSecuritySummary": "Product roadmap, Git/cloud hosting, password manager, 2FA, encryption & privacy policy",
+    "peopleOpsSummary": "Hiring pipeline, NDAs/IP assignment, project tracker, SOPs & CA/legal/mentor advisors"
+  },
+  "longTermSequence": [
+    { "stepNumber": 1, "phase": "Validate", "objective": "Define customer problem, interview 20–50 users & pre-sell", "keyDeliverable": "Validation scorecard & LOIs", "timeline": "Weeks 1–2" },
+    { "stepNumber": 2, "phase": "Incorporate", "objective": "Select legal entity, register tax/bank & sign founder agreement", "keyDeliverable": "Registered entity + Business bank", "timeline": "Weeks 2–3" },
+    { "stepNumber": 3, "phase": "Build an MVP", "objective": "Create smallest solution solving core problem", "keyDeliverable": "Live lean MVP", "timeline": "Weeks 3–5" },
+    { "stepNumber": 4, "phase": "Get First Paying Customers", "objective": "Direct outreach, referrals & niche channels", "keyDeliverable": "First 5–10 paying customers", "timeline": "Weeks 6–8" },
+    { "stepNumber": 5, "phase": "Measure", "objective": "Track cash, burn, runway, CAC, conversion, retention & margin", "keyDeliverable": "Live KPI operating dashboard", "timeline": "Weeks 9–10" },
+    { "stepNumber": 6, "phase": "Systematize", "objective": "Add finance, legal, HR, support & quality SOPs", "keyDeliverable": "Documented SOP playbook", "timeline": "Weeks 11–12" },
+    { "stepNumber": 7, "phase": "Raise or Bootstrap Deliberately", "objective": "Use grants, loans or equity with clear milestones", "keyDeliverable": "Capital roadmap / Pitch deck", "timeline": "Month 4–6" },
+    { "stepNumber": 8, "phase": "Scale Carefully", "objective": "Expand only after unit economics & delivery quality are proven", "keyDeliverable": "Multi-region scale plan", "timeline": "Month 6+" }
+  ],
+  "weeklyRoadmap": [
+    { "id": "w-1-2", "week": "Weeks 1–2", "phase": "Validate", "action": "Tailored validation task", "outcome": "Quantified demand evidence" },
+    { "id": "w-3-4", "week": "Weeks 3–4", "phase": "Incorporate & Accounts", "action": "Tailored entity, company email, bank & founder doc task", "outcome": "Compliant business foundation" },
+    { "id": "w-5-6", "week": "Weeks 5–6", "phase": "Build Lean MVP", "action": "Tailored narrow MVP build task", "outcome": "Working pilot offer" },
+    { "id": "w-7-8", "week": "Weeks 7–8", "phase": "First Customers", "action": "Tailored outreach & small ad test", "outcome": "First paying revenue" },
+    { "id": "w-9-10", "week": "Weeks 9–10", "phase": "Measure & Systematize", "action": "Tailored KPI, cash burn & SOP setup", "outcome": "Repeatable delivery" },
+    { "id": "w-11-12", "week": "Weeks 11–12", "phase": "Deliberate Growth", "action": "Tailored DPIIT/loan/scale milestone", "outcome": "Operating business at 90 days" }
+  ],
   "signals": [
     {
       "id": "sig-1",
-      "timestamp": "${new Date().toISOString().split('T')[0]}",
+      "timestamp": "${today}",
       "category": "Market Momentum",
-      "headline": "Real-world relevant industry headline",
+      "severity": "opportunity",
+      "headline": "Specific live industry demand signal",
       "relevanceImpact": "Specific impact on this venture",
-      "suggestedAction": "Strategic recommendation for founder"
+      "suggestedAction": "Immediate action to capitalize",
+      "sourceUrl": ""
     },
     {
       "id": "sig-2",
-      "timestamp": "${new Date().toISOString().split('T')[0]}",
-      "category": "Competitive Movement",
-      "headline": "Real-world competitor or platform trend",
-      "relevanceImpact": "Specific competitive implication",
-      "suggestedAction": "Suggested counter-move"
+      "timestamp": "${today}",
+      "category": "Competitor Watch",
+      "severity": "critical",
+      "headline": "Specific competitive pricing or expansion alert",
+      "relevanceImpact": "Competitive threat or validation signal",
+      "suggestedAction": "Counter-positioning move",
+      "sourceUrl": ""
+    },
+    {
+      "id": "sig-3",
+      "timestamp": "${today}",
+      "category": "Finance & Grants",
+      "severity": "watch",
+      "headline": "Funding, loan, or DPIIT compliance signal",
+      "relevanceImpact": "Impact on capital cost or launch timelines",
+      "suggestedAction": "Recommended finance action",
+      "sourceUrl": ""
     }
   ]
 }
 `;
 
+  const currencySymbol = isIndia ? '₹' : '$';
+  const defaultAccounts = BASELINE_COMPANY_ACCOUNTS.map(a => ({ ...a }));
+
   try {
-    const rawJson = await executeDualPrompt(prompt);
+    const rawJson = await executeDualPrompt(prompt, true);
     const parsed = extractJson(rawJson);
+
+    const weekly: WeeklyActionItem[] = Array.isArray(parsed.weeklyRoadmap)
+      ? parsed.weeklyRoadmap.map((w: any, i: number) => ({
+          id: w.id || `w-${i + 1}`,
+          week: w.week || `Weeks ${i * 2 + 1}–${i * 2 + 2}`,
+          phase: w.phase || 'Execute',
+          action: w.action || 'Execute weekly milestone',
+          outcome: w.outcome || 'Validated deliverable',
+          completed: false
+        }))
+      : initialMockVentureState.weeklyRoadmap || [];
 
     return {
       currentStage: 'dna',
@@ -305,21 +655,73 @@ SCHEMA REQUIREMENTS (JSON ONLY):
       solution: data.solution,
       targetCustomers: data.targetCustomers,
       businessDNA: parsed.businessDNA || initialMockVentureState.businessDNA,
-      derivedInsights: parsed.derivedInsights || initialMockVentureState.derivedInsights,
-      marketAnalysis: parsed.marketAnalysis || initialMockVentureState.marketAnalysis,
+      derivedInsights: {
+        ...initialMockVentureState.derivedInsights,
+        ...(parsed.derivedInsights || {})
+      },
+      marketAnalysis: {
+        ...(parsed.marketAnalysis || initialMockVentureState.marketAnalysis),
+        ...(liveBenchmarks ? { liveBenchmarks } : {})
+      },
       competitorAnalysis: parsed.competitorAnalysis || initialMockVentureState.competitorAnalysis,
       businessModel: parsed.businessModel || initialMockVentureState.businessModel,
       financialProfile: parsed.financialProfile || initialMockVentureState.financialProfile,
-      riskOpportunity: parsed.riskOpportunity || initialMockVentureState.riskOpportunity,
-      signals: parsed.signals || initialMockVentureState.signals,
+      riskOpportunity: {
+        topRisks: parsed.riskOpportunity?.topRisks || [],
+        fullRiskMatrix:
+          parsed.riskOpportunity?.fullRiskMatrix && parsed.riskOpportunity.fullRiskMatrix.length >= 8
+            ? parsed.riskOpportunity.fullRiskMatrix
+            : buildBaselineRiskMatrix(data.startupDetails.industry, loc)
+      },
+      validationSprint: parsed.validationSprint || initialMockVentureState.validationSprint,
+      launchKit: parsed.launchKit || initialMockVentureState.launchKit,
+      resourcesChecklist: {
+        foundationSummary:
+          parsed.resourcesChecklist?.foundationSummary ||
+          'Choose legal entity, lock co-founder agreement, and register company domain/IP.',
+        bankingAndTaxSummary:
+          parsed.resourcesChecklist?.bankingAndTaxSummary ||
+          'Open separate business bank account, payment gateway, accounting software & tax IDs.',
+        growthStackSummary:
+          parsed.resourcesChecklist?.growthStackSummary ||
+          'Setup website landing page, CRM pipeline, analytics, marketing accounts & helpdesk.',
+        productSecuritySummary:
+          parsed.resourcesChecklist?.productSecuritySummary ||
+          'Maintain Git repository, cloud backups, password manager, 2FA & privacy policy.',
+        peopleOpsSummary:
+          parsed.resourcesChecklist?.peopleOpsSummary ||
+          'Create SOPs for delivery/refunds, NDAs, task tracker & onboard CA/legal advisors.',
+        accounts: defaultAccounts
+      },
+      longTermSequence:
+        parsed.longTermSequence && parsed.longTermSequence.length > 0
+          ? parsed.longTermSequence
+          : initialMockVentureState.longTermSequence,
+      weeklyRoadmap: weekly,
+      operatingMetrics: {
+        monthlyRevenueValue: 0,
+        monthlyExpenseValue: 0,
+        cashBalanceValue: 0,
+        customersAcquired: 0,
+        activePipelineLeads: 0,
+        currencySymbol,
+        weeklyGoals: weekly!.slice(0, 3).map((w, idx) => ({
+          id: `wg-${idx + 1}`,
+          title: w.action,
+          completed: false
+        })),
+        bookedExperts: [],
+        activePlan: 'Free / Explorer'
+      },
+      signals: parsed.signals || [],
       refinementHistory: []
     };
   } catch (error) {
     console.warn('Real-time AI generation fallback triggered:', error);
-
-    // Fallback: Smart local synthesis engine
     const name = data.startupDetails.name || 'Your Venture';
-    const industry = data.startupDetails.industry || 'Technology / SaaS';
+    const industry = data.startupDetails.industry || 'Services & SaaS';
+    const budget = data.startupDetails.initialBudget || (isIndia ? '₹10 Lakhs Seed Budget' : '$25,000 Seed Budget');
+    const duration = data.startupDetails.duration || '12–24 Months';
 
     return {
       currentStage: 'dna',
@@ -330,102 +732,185 @@ SCHEMA REQUIREMENTS (JSON ONLY):
       targetCustomers: data.targetCustomers,
       businessDNA: {
         coreAttributes: {
-          problemSummary: data.problem.statement || 'Friction in operational workflows',
-          solutionSummary: data.solution.proposedSolution || 'Integrated modern workflow copilot',
+          problemSummary: data.problem.statement || 'Friction in target customer workflows',
+          solutionSummary: data.solution.proposedSolution || 'Focused modern solution delivery',
           targetCustomerSummary: data.targetCustomers.primarySegment || 'Initial beachhead customers',
-          valuePropSummary: data.solution.valueProposition || 'High ROI & margin recovery',
+          valuePropSummary: data.solution.valueProposition || 'Measurable ROI within 30 days',
           industrySector: industry,
-          primaryRevenueModel: 'Monthly SaaS Tier / Value-based Pricing'
+          primaryRevenueModel: 'Recurring Subscription / Direct Service Revenue'
         },
         assumptions: [
-          'Target users experience measurable pain with current alternatives',
-          'Solution can be integrated with minimal onboarding friction',
-          'Customer willingness to pay is validated within 30-day proof'
+          'First 20–50 target buyers validate willingness to pay within 14 days',
+          `Operations in ${loc} stay within ${budget} lean budget`,
+          'Early churn remains below 5% monthly'
         ],
         constraints: [
-          data.targetCustomers.operationalConstraints || 'Low tolerance for high learning curves'
+          data.targetCustomers.operationalConstraints || 'Avoid premature office/branding spend before paid validation'
         ],
         isConstructed: true,
-        lastUpdated: new Date().toISOString().split('T')[0]
+        lastUpdated: today
       },
       derivedInsights: {
-        problemInsight: data.problem.statement
-          ? `${data.problem.statement.slice(0, 120)} represents a concentrated operational friction.`
-          : 'High friction in legacy workflows presents a focused entry point.',
-        customerInsight: data.targetCustomers.primarySegment
-          ? `${data.targetCustomers.primarySegment} provides the clearest beachhead for initial customer acquisition.`
-          : 'Primary target segment is distinct and actionable.',
-        marketThesis: `Emerging opportunity in ${industry} driven by the transition from legacy workarounds.`,
-        positioningGap: `Genesis identifies a gap between basic tools (${data.problem.currentWorkarounds || 'manual methods'}) and expensive enterprise suites.`,
-        monetizationFlow: `Value proposition centered on ${data.solution.valueProposition || 'direct efficiency'} converted into sustainable recurring revenue.`,
-        economicOutlook: 'Favorable unit economics with low capital intensity and zero mandatory hardware overhead.',
-        baseRunway: '12 Months Runway supports validation and initial 50-100 paying customers.',
+        problemInsight: `${data.problem.statement || 'Core customer pain'} creates a strong initial entry wedge.`,
+        customerInsight: `Focusing first on ${data.targetCustomers.primarySegment || 'one well-defined buyer segment'} maximizes conversion before broader expansion.`,
+        marketThesis: `Demand in ${industry} (${loc}) favors lean, outcome-driven solutions over slow legacy alternatives.`,
+        positioningGap: `${name} wins via speed, lower cost, and measurable outcomes compared to ${data.problem.currentWorkarounds || 'manual workarounds'}.`,
+        monetizationFlow: 'Validate paid demand quickly with an MVP before scaling recurring channels.',
+        economicOutlook: `Targeted break-even across ${duration} with strict monthly burn tracking.`,
+        baseRunway: `${budget} funds a lean 12–18 month validation and launch runway.`,
         verdict: 'PROMISING',
-        verdictRationale: `${name} addresses a distinct friction point with demonstrable economic upside and manageable early-stage capital requirements.`,
-        keyStrength: data.solution.valueProposition || 'High-velocity ROI with direct operational integration.',
-        keyConstraint: data.targetCustomers.operationalConstraints || 'Customer adoption inertia during busy periods.',
+        verdictRationale: `${name} addresses practical, urgent buyer friction in ${loc} with controllable startup risk.`,
+        keyStrength: data.solution.valueProposition || 'Lean execution & focused customer value.',
+        keyConstraint: data.targetCustomers.operationalConstraints || 'Validating paid demand before heavy spend.',
+        nextHighestImpactAction: `Interview 20 prospective buyers in ${data.targetCustomers.primarySegment || loc} and test a small pre-order offer before building full features.`,
         nextActions: [
-          `Run 10 pilot interviews with ${data.targetCustomers.buyerPersona || 'prospective buyers'}`,
-          `Validate core differentiator (${data.solution.coreFeatures?.[0] || 'core feature'}) with prototype`,
-          `Demonstrate initial unit payback: ${data.solution.valueProposition || 'measurable cost savings'}`
+          'Complete 20–50 structured user interviews',
+          'Open company domain, separate business bank account & co-founder docs',
+          'Ship smallest viable offer to sign first 5 paying customers'
         ]
       },
       marketAnalysis: {
-        tam: '$18.4 Billion',
-        sam: '$2.8 Billion',
-        som: '$140 Million',
-        attractivenessAssessment: 'Expanding market segment with high willingness to adopt modern point solutions.'
+        tam: isIndia ? '₹18,000 Cr' : '$10.5 Billion',
+        sam: isIndia ? '₹2,400 Cr' : '$1.4 Billion',
+        som: isIndia ? '₹65 Cr' : '$35 Million',
+        cagr: '15.4%',
+        demandDriver: `Shift toward specialized ${industry} offerings in ${loc}.`,
+        attractivenessAssessment: 'Strong initial wedge with lean pilot validation.',
+        trajectory: [
+          { year: 'Year 1', marketValue: 'Pilot Capture', heightPercent: 35 },
+          { year: 'Year 2', marketValue: 'Regional Scale', heightPercent: 62 },
+          { year: 'Year 3', marketValue: 'Market Share', heightPercent: 88 }
+        ],
+        recommendedLocations: [
+          { place: `${loc} (Primary Metro Hub)`, costTier: 'Moderate', demandLevel: 'High Demand', rationale: 'Dense target buyers and accessible vendor ecosystem.' },
+          { place: `${loc} (Tier-2 / Emerging Corridor)`, costTier: 'Low Cost', demandLevel: 'Growing', rationale: 'Lower rent & ad cost extends cash runway.' }
+        ]
       },
       competitorAnalysis: {
-        positioningSummary: `Genesis maps ${name} between low-cost basic tools and enterprise incumbent platforms.`,
+        positioningSummary: `${name} fills the practical execution gap between manual habits and overpriced enterprise suites.`,
         competitorNodes: [
-          { name: data.problem.currentWorkarounds || 'Legacy Workarounds', type: 'basic', label: 'Reactive / Manual Tools' },
-          { name: name, type: 'genesis', label: data.solution.valueProposition || 'Predictive Modern Platform' },
-          { name: 'Enterprise Incumbents', type: 'enterprise', label: 'High Cost / Complex Overhead' }
+          { name: data.problem.currentWorkarounds || 'Manual Habits', type: 'basic', label: 'Slow & error-prone' },
+          { name: name, type: 'genesis', label: 'Guided Execution & Value' },
+          { name: 'Large Incumbents', type: 'enterprise', label: 'High price / rigid' }
+        ],
+        peerNetwork: [
+          { name: `Existing ${industry} Operators`, demandLevel: 'Steady Demand', estimatedRoi: '18–25% Margin', businessModel: 'Traditional Delivery', takeaway: 'Beat incumbents on onboarding speed & outcome clarity.' }
         ]
       },
       businessModel: {
-        flowSteps: [
-          data.targetCustomers.primarySegment || 'Target Audience',
-          data.solution.proposedSolution || 'Solution Delivery',
-          data.solution.valueProposition || 'Quantifiable ROI',
-          'Recurring SaaS Monetization'
+        flowSteps: ['Focused Buyer', 'Urgent Problem', 'Lean MVP Offer', 'Verified ROI', 'Recurring Revenue'],
+        summary: `Lean hybrid model built for ${loc}.`,
+        serviceModel: data.solution.proposedSolution || 'Guided Digital + Service Model',
+        revenueStreams: [
+          { stream: 'Core Subscription / Offer', pricing: 'Tiered Pricing', marginType: '70%+ Gross Margin' },
+          { stream: 'Value-Added Outcome Services', pricing: 'Add-on Fee', marginType: 'High Leverage' }
         ],
-        summary: `Recurring subscription model targeting ${data.targetCustomers.primarySegment || 'beachhead users'}.`
+        marketingStrategy: {
+          primaryHook: data.solution.valueProposition || 'Clear ROI in 30 days',
+          channels: [
+            { channel: 'Direct Outreach & Interviews', format: 'Personal outreach', budgetShare: '40%', estimatedCac: 'Low', tactic: 'Win first 10 customers directly before paid ads.' },
+            { channel: 'Small-Budget Search & Social Tests', format: 'Landing page test', budgetShare: '35%', estimatedCac: 'Tracked CAC', tactic: 'Compare conversion across 2 ad hooks.' },
+            { channel: 'Referrals & Partnerships', format: 'Channel intro', budgetShare: '25%', estimatedCac: 'Low', tactic: 'Turn early delighted buyers into repeat referrers.' }
+          ]
+        },
+        helpfulResources: [
+          { name: isIndia ? 'Startup India / DPIIT Portal' : 'Local SBA / Business Registry', category: 'Funding / Grant', purpose: 'Entity benefits, grants & credit guarantees' },
+          { name: 'Bookkeeping & Payment Stack', category: 'Tech / Tooling', purpose: 'Separate business cash & automate invoicing' }
+        ],
+        sustainableGrowth: {
+          sustainabilityPractice: 'Lean operations, paperless workflows, and strict cash burn protection.',
+          retentionEngine: 'Ongoing customer support, quality SLAs, and measurable ROI tracking.',
+          acquisitionStrategy: 'Scale only after CAC payback and retention stabilize.'
+        }
       },
       financialProfile: {
-        baseRunway: '12 Months Runway',
+        baseRunway: '12–24 Months Cash Horizon',
         baseVenueTarget: 100,
-        capitalRequired: '$150,000 Seed Capital',
+        capitalRequired: budget,
+        durationHorizon: duration,
+        budgetBreakdown: [
+          { category: 'MVP & Product Build', amount: '30% of Budget', sharePercent: 30, note: 'Build smallest version solving core pain' },
+          { category: 'Small-Budget Marketing Tests', amount: '20% of Budget', sharePercent: 20, note: 'Test CAC & conversion before scaling' },
+          { category: 'Operations & Cash Buffer', amount: '38% of Budget', sharePercent: 38, note: 'Protects 12–24 month cash survival' },
+          { category: 'Legal, Entity, Tax & Reserve', amount: '12% of Budget', sharePercent: 12, note: 'Formation, CA/lawyer & contingency' }
+        ],
+        profitProjection: {
+          monthlyRevenue: 'Target Pilot MRR',
+          monthlyOpEx: 'Lean Monthly Burn',
+          monthlyNetProfit: 'Positive Post-Break-Even',
+          grossMarginPercent: '72%',
+          burnRate: 'Protected Lean Burn',
+          paybackPeriod: '2–3 Months CAC Payback',
+          roiEstimate: '3x Capital Efficiency',
+          revenueFillPercent: 68,
+          opexFillPercent: 45,
+          milestones: ['M1–3: Validate', 'M4–6: First Sales', 'M7–12: Break-Even', 'M13–24: Scale']
+        },
+        cashForecast12to24Months: initialMockVentureState.financialProfile.cashForecast12to24Months,
+        fundingOptions: [
+          { type: 'Government Grant', providers: isIndia ? 'Startup India Seed Fund (SISFS)' : 'Local Innovation Grant', amountRange: isIndia ? '₹15L–₹30L' : '$25k–$50k', fitReason: 'Non-dilutive PoC & market validation.' },
+          { type: 'Bank / Startup Loan', providers: isIndia ? 'SIDBI / Mudra / CGTMSE' : 'SBA Working Capital Loan', amountRange: isIndia ? '₹10L–₹25L' : '$25k–$100k', fitReason: 'Requires business plan, expense sheet & 2-year projections.' },
+          { type: 'Venture Capital / Angel', providers: 'Angels & Early Micro-VCs', amountRange: 'Seed Round', fitReason: 'Raise only after proven unit economics.' }
+        ],
         scenarios: [
-          { name: 'Conservative', growth: '40 accounts', breakEvenMonths: 18 },
-          { name: 'Base Expansion', growth: '100 accounts', breakEvenMonths: 14 },
-          { name: 'Aggressive Scale', growth: '250 accounts', breakEvenMonths: 10 }
+          { name: 'Conservative', growth: '40 paying customers', breakEvenMonths: 16 },
+          { name: 'Base Expansion', growth: '100 paying customers', breakEvenMonths: 11 },
+          { name: 'Aggressive Scale', growth: '250 paying customers', breakEvenMonths: 7 }
         ]
       },
       riskOpportunity: {
         topRisks: [
-          { title: 'User Onboarding Friction', mitigation: 'Keep daily interaction to 1-tap alerts and friction-free inputs.' },
-          { title: 'Integration Barriers with Existing Systems', mitigation: 'Build open webhooks and lightweight connectors.' },
-          { title: 'Churn Risk during Off-Peak Cycles', mitigation: 'Offer modular subscription pause options during slow quarters.' }
-        ]
+          { title: 'Premature Scaling Before Paid Validation', mitigation: 'Pre-sell or run paid pilot with 5–10 buyers before heavy spend.' },
+          { title: 'Cash Burn & Mixing Personal Finances', mitigation: 'Open dedicated business bank account and review 12–24m cash forecast weekly.' }
+        ],
+        fullRiskMatrix: buildBaselineRiskMatrix(industry, loc)
+      },
+      validationSprint: initialMockVentureState.validationSprint,
+      launchKit: {
+        ...initialMockVentureState.launchKit!,
+        websiteHeroCopy: data.solution.valueProposition || initialMockVentureState.launchKit!.websiteHeroCopy,
+        indiaSupport: {
+          isApplicable: isIndia,
+          dpiitGuidance: isIndia
+            ? 'Register on Startup India (startupindia.gov.in) for DPIIT recognition, SISFS funding, IPR support & easier compliance.'
+            : 'Check local startup registration and tax-incentive portals.',
+          schemes: isIndia ? ['Startup India Seed Fund Scheme (SISFS)', 'Credit Guarantee Scheme (CGSS)', 'MAARG Mentorship'] : ['Small Business Grants', 'Export/Innovation Credits']
+        }
+      },
+      resourcesChecklist: {
+        foundationSummary: 'Incorporate cleanly, execute written founder agreement & register domain/trademark.',
+        bankingAndTaxSummary: 'Separate business bank account, accounting software, GST/tax setup & business insurance.',
+        growthStackSummary: 'Company email, website landing page, CRM, analytics & Google Business Profile.',
+        productSecuritySummary: 'Git repo, staging/prod cloud, password manager, 2FA, encryption & privacy policy.',
+        peopleOpsSummary: 'Documented SOPs, NDAs/IP assignment, weekly tracker & vetted CA/legal advisors.',
+        accounts: defaultAccounts
+      },
+      longTermSequence: initialMockVentureState.longTermSequence,
+      weeklyRoadmap: initialMockVentureState.weeklyRoadmap?.map(w => ({ ...w, completed: false })),
+      operatingMetrics: {
+        monthlyRevenueValue: 0,
+        monthlyExpenseValue: 0,
+        cashBalanceValue: 0,
+        customersAcquired: 0,
+        activePipelineLeads: 0,
+        currencySymbol,
+        weeklyGoals: [
+          { id: 'wg-1', title: 'Interview 20 prospective customers & validate willingness to pay', completed: false },
+          { id: 'wg-2', title: 'Open separate business bank account & company domain email', completed: false },
+          { id: 'wg-3', title: 'Launch thin MVP landing-page test', completed: false }
+        ],
+        bookedExperts: [],
+        activePlan: 'Free / Explorer'
       },
       signals: [
         {
-          id: 'sig-1',
-          timestamp: new Date().toISOString().split('T')[0],
-          category: 'Market Trend',
-          headline: `Demand accelerating in ${industry}`,
-          relevanceImpact: `Creates urgent window to capture market share before incumbents react.`,
-          suggestedAction: `Lead marketing with proof of ROI and speed to value.`
-        },
-        {
-          id: 'sig-2',
-          timestamp: new Date().toISOString().split('T')[0],
-          category: 'Ecosystem Opportunity',
-          headline: 'Open APIs enabling rapid third-party partner integrations',
-          relevanceImpact: 'Lowers implementation cost by over 60%.',
-          suggestedAction: 'Deploy connector for top platform feeds.'
+          id: `sig-${Date.now()}`,
+          timestamp: today,
+          category: 'Market Watch',
+          severity: 'opportunity',
+          headline: `Validation window active for ${industry} in ${loc}`,
+          relevanceImpact: 'Early customer discovery will lock pricing before paid ad spend.',
+          suggestedAction: 'Run 10 discovery calls this week.'
         }
       ],
       refinementHistory: []
@@ -434,15 +919,132 @@ SCHEMA REQUIREMENTS (JSON ONLY):
 }
 
 /**
- * Recalibrate Venture when a founder edits a field
+ * AI Workspace Document Generator (Investor Update, Sales Email, JD, SOP, Pitch Deck, Pricing Test)
  */
+export async function generateWorkspaceArtifact(
+  venture: VentureState,
+  artifactType: string,
+  extraInstructions: string = ''
+): Promise<string> {
+  const prompt = `
+You are the Genesis AI Workspace Copilot for "${venture.startupDetails.name || 'this venture'}".
+Generate a clean, ready-to-use "${artifactType}" tailored strictly to this startup:
+
+VENTURE CONTEXT:
+- Core Idea: "${venture.startupDetails.idea || venture.solution.proposedSolution}"
+- Sector & Location: "${venture.startupDetails.industry}" in "${venture.startupDetails.location}"
+- Target Customer: "${venture.targetCustomers.primarySegment}" (${venture.targetCustomers.buyerPersona})
+- Value Proposition: "${venture.solution.valueProposition}"
+- Revenue Model: "${venture.businessDNA.coreAttributes.primaryRevenueModel}"
+- Monthly Cash / Metrics: Revenue ${venture.operatingMetrics?.currencySymbol || '₹'}${venture.operatingMetrics?.monthlyRevenueValue || 0}/mo, Burn/Expense ${venture.operatingMetrics?.currencySymbol || '₹'}${venture.operatingMetrics?.monthlyExpenseValue || 0}/mo, Customers: ${venture.operatingMetrics?.customersAcquired || 0}
+${extraInstructions ? `- Founder Extra Notes: "${extraInstructions}"` : ''}
+
+INSTRUCTIONS:
+- Output crisp, well-structured Markdown with clear headings and fill-in brackets only where truly variable.
+- If the request touches legal, tax, or regulated investment advice, append a brief note recommending review by a vetted CA/lawyer in the Expert Directory.
+`;
+
+  try {
+    return await executeDualPrompt(prompt, false);
+  } catch (err) {
+    return `### ${artifactType} — ${venture.startupDetails.name || 'Your Venture'}\n\n**Objective:** Tailored draft for **${venture.targetCustomers.primarySegment || 'your first customers'}** in **${venture.startupDetails.location || 'your launch market'}**.\n\n1. **Core Hook:** ${venture.solution.valueProposition || 'Clear measurable ROI'}\n2. **Primary Metric Focus:** Validate conversion & protect monthly cash runway.\n3. **Next Execution Step:** ${venture.derivedInsights.nextHighestImpactAction || 'Complete 10 customer validation conversations this week.'}\n\n*Note: For legal, tax, or investment filings, route final review through a vetted CA or corporate counsel in the Expert Marketplace.*`;
+  }
+}
+
+export async function scanLiveSignalsWithAI(
+  venture: VentureState,
+  watchedTopics: string[] = []
+): Promise<{ signals: VentureSignal[]; searchedProvider: string }> {
+  const today = new Date().toISOString().split('T')[0];
+  let webContext = '';
+  let searchedProvider = 'ai-radar';
+
+  try {
+    const live = await fetchLiveSignalUpdates({
+      name: venture.startupDetails.name,
+      industry: venture.startupDetails.industry || 'Technology',
+      location: venture.startupDetails.location,
+      watchedTopics
+    });
+
+    if (live && live.sources.length > 0) {
+      searchedProvider = live.provider;
+      webContext = `\nLIVE WEB SEARCH SIGNALS (${live.provider.toUpperCase()}):\n${
+        live.summary ? `- Search Summary: "${live.summary}"\n` : ''
+      }${live.sources.map(s => `  * ${s.title}: "${s.snippet.slice(0, 200)}" (${s.url})`).join('\n')}\n`;
+    }
+  } catch (err) {
+    console.warn('Live signal search fetch notice:', err);
+  }
+
+  const prompt = `
+You are the Genesis Continuous Daily Risk & Market Monitoring Engine watching "${venture.startupDetails.name || 'this venture'}" in "${venture.startupDetails.industry}" (${venture.startupDetails.location || 'India'}).
+Today's Date: ${today}
+Core Venture Summary: ${venture.startupDetails.idea || venture.problem?.statement || 'Early-stage startup'}
+Watched Topics: ${JSON.stringify(watchedTopics.length ? watchedTopics : ['Harmful Business Risks', 'Daily News Threats', 'Competitors', 'Loans & Macro Rates', 'Legal/Compliance'])}
+${webContext}
+
+CRITICAL OBJECTIVE:
+Analyze the live daily news headlines, macro rates, and competitor shifts above specifically to uncover **risk factors that could HARM this business** (regulatory bans/compliance shifts, rising interest rates/cash burn squeeze, competitor price wars, demand slowdown, supply chain shocks) AND immediate counter-opportunities.
+Do NOT output generic stale advice—anchor each alert in today's (${today}) live data or concrete sector threat! Return 4 JSON alerts (at least 2 "critical" harmful risk alerts):
+{
+  "signals": [
+    {
+      "id": "sig-live-1",
+      "timestamp": "${today}",
+      "category": "Harmful Risk Factor" | "Daily News Threat" | "Competitor Alert" | "Macro & Cash Risk" | "Compliance Watch",
+      "severity": "critical" | "watch" | "opportunity",
+      "headline": "Specific daily headline or risk alert impacting this business",
+      "relevanceImpact": "Exact harm or financial impact on cash burn, CAC, margins, or compliance",
+      "suggestedAction": "Concrete defensive or growth action to take immediately",
+      "sourceUrl": "Live source URL from findings if available, else empty string"
+    }
+  ]
+}
+`;
+
+  try {
+    const rawJson = await executeDualPrompt(prompt, true);
+    const parsed = extractJson(rawJson);
+    const signals: VentureSignal[] = Array.isArray(parsed.signals)
+      ? parsed.signals.map((s: any, idx: number) => ({
+          id: s.id || `sig-${Date.now()}-${idx}`,
+          timestamp: s.timestamp || today,
+          category: s.category || 'Market Signal',
+          severity: s.severity || 'watch',
+          headline: s.headline || 'Live Venture Signal Update',
+          relevanceImpact: s.relevanceImpact || 'Impacts market positioning.',
+          suggestedAction: s.suggestedAction || 'Review strategy with AI Cofounder.',
+          sourceUrl: s.sourceUrl || ''
+        }))
+      : [];
+
+    return { signals, searchedProvider };
+  } catch (err) {
+    return {
+      signals: [
+        {
+          id: `sig-${Date.now()}`,
+          timestamp: today,
+          category: 'Market Watch',
+          severity: 'opportunity',
+          headline: `Live scan completed for ${venture.startupDetails.industry || 'your sector'}`,
+          relevanceImpact: 'Ongoing shifts in acquisition costs warrant weekly CAC review.',
+          suggestedAction: 'Review paid channel conversion and follow up with pilot leads.'
+        }
+      ],
+      searchedProvider
+    };
+  }
+}
+
 export async function recalibrateVentureWithAI(
   currentVenture: VentureState,
   fieldName: string,
   newValue: string
 ): Promise<VentureState> {
   const prompt = `
-You are the Genesis Venture Intelligence Engine. The founder has just recalibrated an attribute of their venture:
+You are the Genesis Venture Intelligence Engine. The founder recalibrated an attribute:
 - Venture Name: "${currentVenture.startupDetails.name}"
 - Field Updated: "${fieldName}"
 - New Value: "${newValue}"
@@ -450,12 +1052,9 @@ You are the Genesis Venture Intelligence Engine. The founder has just recalibrat
 Existing Business DNA:
 ${JSON.stringify(currentVenture.businessDNA.coreAttributes, null, 2)}
 
-TASK:
-Recalibrate downstream derived insights, verdict, key strengths, constraints, and immediate next actions to reflect this update accurately.
-
-SCHEMA REQUIREMENTS (JSON ONLY):
+Return JSON only with recalibrated insights:
 {
-  "reAnalysisSummary": "1-2 sentence explanation of how the venture dynamics and thesis changed due to this update",
+  "reAnalysisSummary": "1-2 sentence explanation of how dynamics changed",
   "derivedInsights": {
     "problemInsight": "Recalibrated problem insight",
     "customerInsight": "Recalibrated customer insight",
@@ -468,6 +1067,7 @@ SCHEMA REQUIREMENTS (JSON ONLY):
     "verdictRationale": "Recalibrated verdict rationale",
     "keyStrength": "Recalibrated core strength",
     "keyConstraint": "Recalibrated key constraint",
+    "nextHighestImpactAction": "Recalibrated single #1 action right now",
     "nextActions": ["Action 1", "Action 2", "Action 3"]
   }
 }
@@ -492,7 +1092,7 @@ SCHEMA REQUIREMENTS (JSON ONLY):
   }
 
   try {
-    const rawJson = await executeDualPrompt(prompt);
+    const rawJson = await executeDualPrompt(prompt, true);
     const parsed = extractJson(rawJson);
 
     const newLog = {
@@ -500,8 +1100,8 @@ SCHEMA REQUIREMENTS (JSON ONLY):
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       changedField: fieldName,
       previousValue: 'Previous configuration',
-      newValue: newValue,
-      reAnalysisSummary: parsed.reAnalysisSummary || `Recalibrated venture intelligence around updated ${fieldName}.`
+      newValue,
+      reAnalysisSummary: parsed.reAnalysisSummary || `Recalibrated venture around updated ${fieldName}.`
     };
 
     return {
@@ -519,8 +1119,8 @@ SCHEMA REQUIREMENTS (JSON ONLY):
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       changedField: fieldName,
       previousValue: 'Previous configuration',
-      newValue: newValue,
-      reAnalysisSummary: `Recalibrated Business DNA & strategic direction based on updated ${fieldName}.`
+      newValue,
+      reAnalysisSummary: `Recalibrated Business DNA around updated ${fieldName}.`
     };
 
     return {
@@ -531,108 +1131,38 @@ SCHEMA REQUIREMENTS (JSON ONLY):
   }
 }
 
-/**
- * Ask the AI Cofounder in Real-Time
- */
 export async function askCofounderAI(
   userQuery: string,
   venture: VentureState,
   chatHistory: Array<{ role: 'user' | 'assistant'; content: string }> = []
 ): Promise<string> {
   const prompt = `
-You are the AI Cofounder for "${venture.startupDetails.name || 'this venture'}".
-You possess deep startup execution expertise (Y Combinator partner style, tactical, empathetic, rigorous, and direct).
+You are the AI Cofounder inside the Genesis Venture Operating System for "${venture.startupDetails.name || 'this venture'}".
+Speak directly as a practical co-founder ("we", "our plan", "let's validate").
 
 VENTURE CONTEXT:
-- Name: "${venture.startupDetails.name}"
-- Industry: "${venture.startupDetails.industry}"
-- Stage: "${venture.startupDetails.stage}"
-- Problem: "${venture.problem.statement}"
-- Solution: "${venture.solution.proposedSolution}"
-- Target Customers: "${venture.targetCustomers.primarySegment}"
-- Value Proposition: "${venture.solution.valueProposition}"
+- Core Idea: "${venture.startupDetails.idea || venture.solution.proposedSolution}"
+- Location & Industry: "${venture.startupDetails.location}" | "${venture.startupDetails.industry}"
+- Target Customer: "${venture.targetCustomers.primarySegment}"
 - Revenue Model: "${venture.businessDNA.coreAttributes.primaryRevenueModel}"
-- Strategic Verdict: "${venture.derivedInsights.verdict}" (Rationale: "${venture.derivedInsights.verdictRationale}")
-- Core Moat: "${venture.derivedInsights.keyStrength}"
-- Critical Bottleneck: "${venture.derivedInsights.keyConstraint}"
+- Capital & Cash Horizon: "${venture.financialProfile.capitalRequired}" | "${venture.financialProfile.baseRunway}"
+- Next Highest-Impact Action: "${venture.derivedInsights.nextHighestImpactAction || ''}"
+- Key Bottleneck: "${venture.derivedInsights.keyConstraint}"
 
 CONVERSATION HISTORY:
 ${chatHistory.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n')}
 
-FOUNDER'S CURRENT QUERY:
+FOUNDER QUERY:
 "${userQuery}"
 
-GUIDELINES FOR YOUR RESPONSE:
-- Act as a true cofounder: speak in first-person plural ("we", "our strategy", "let's validate").
-- Be concise, tactical, and actionable (2-4 paragraphs or crisp bullet points).
-- Ground advice directly in our specific business numbers, market dynamics, and customer persona.
-- If the founder asks a strategic question, give concrete recommendations with clear next steps.
+RULES:
+- Give concrete, non-fluffy execution steps anchored in lean validation and cash discipline.
+- Note: For formal legal, tax, or investment filings, remind them to route final review through a vetted CA/lawyer in the Expert Marketplace.
 `;
 
   try {
-    // 1. Try Gemini
-    if (GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 0) {
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${GEMINI_API_KEY.trim()}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.6 }
-          })
-        });
-        if (res.ok) {
-          const json = await res.json();
-          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text) {
-            currentActiveProvider = 'gemini';
-            return text;
-          }
-        }
-      } catch (e) {
-        console.warn('Gemini cofounder query failed, trying Groq...', e);
-      }
-    }
-
-    // 2. Try Groq
-    if (GROQ_API_KEY && GROQ_API_KEY.trim().length > 0) {
-      const groqModels = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'];
-      for (const gm of groqModels) {
-        try {
-          const url = 'https://api.groq.com/openai/v1/chat/completions';
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${GROQ_API_KEY.trim()}`
-            },
-            body: JSON.stringify({
-              model: gm,
-              messages: [
-                { role: 'system', content: 'You are an elite, proactive startup cofounder. Be direct, strategic, and tactical.' },
-                { role: 'user', content: prompt }
-              ],
-              temperature: 0.6
-            })
-          });
-          if (res.ok) {
-            const json = await res.json();
-            const text = json?.choices?.[0]?.message?.content;
-            if (text) {
-              currentActiveProvider = 'groq';
-              return text;
-            }
-          }
-        } catch (e) {
-          console.warn(`Groq cofounder query with ${gm} failed, trying next...`, e);
-        }
-      }
-    }
-
-    // 3. Fallback
-    return `As your cofounder for ${venture.startupDetails.name || 'our venture'}, here is my tactical recommendation on "${userQuery}":\n\n1. First, let's validate this directly with our primary beachhead segment (${venture.targetCustomers.primarySegment || 'our initial target users'}).\n2. We must protect our core moat: ${venture.solution.valueProposition || 'our distinct value proposition'}.\n3. Our biggest immediate focus should be solving our primary constraint: ${venture.derivedInsights.keyConstraint || 'customer adoption friction'}.`;
+    return await executeDualPrompt(prompt, false);
   } catch (err) {
-    return `I hear you on "${userQuery}". Let's double down on our core strength: ${venture.solution.valueProposition || 'delivering high ROI'} and test this with our first 10 pilot customers.`;
+    return `Here is how we should tackle "${userQuery}" for **${venture.startupDetails.name || 'our venture'}**:\n\n1. Protect cash runway while testing this directly with **${venture.targetCustomers.primarySegment || 'our first target buyers'}**.\n2. Keep our focus on the #1 next impact action: **${venture.derivedInsights.nextHighestImpactAction || 'running paid validation pilots'}**.\n3. Check our **11-Dimension Risk Matrix** and **Accounts Checklist** before scaling spend.`;
   }
 }

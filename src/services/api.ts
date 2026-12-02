@@ -9,33 +9,69 @@ import {
   generateFullVentureAnalysis,
   recalibrateVentureWithAI,
   askCofounderAI,
+  conductConversationalIntake,
+  generateWorkspaceArtifact,
+  scanLiveSignalsWithAI,
   currentActiveProvider
 } from './aiEngine';
 import {
   saveVentureToSupabase,
+  fetchUserVentures,
   saveRefinementToSupabase,
   saveCofounderMessageToSupabase,
   fetchCofounderMessagesFromSupabase,
+  saveNotificationToSupabase,
+  fetchUserNotifications,
+  markNotificationReadSupabase,
+  migrateLocalDataToSupabase,
+  uploadVentureArtifactToStorage,
   isSupabaseConfigured
 } from './supabaseClient';
+import {
+  isLiveSearchConfigured,
+  getActiveSearchProvider,
+  syncVentureKnowledgeGraph
+} from './searchService';
+import { sendAlertEmailViaBrevo, isBrevoConfigured } from './emailService';
+import { initiateRazorpayPayment, isRazorpayConfigured } from './razorpayService';
 
-export { currentActiveProvider, isSupabaseConfigured };
+export {
+  currentActiveProvider,
+  isSupabaseConfigured,
+  isLiveSearchConfigured,
+  getActiveSearchProvider,
+  conductConversationalIntake,
+  generateWorkspaceArtifact,
+  scanLiveSignalsWithAI,
+  sendAlertEmailViaBrevo,
+  isBrevoConfigured,
+  syncVentureKnowledgeGraph,
+  initiateRazorpayPayment,
+  isRazorpayConfigured,
+  saveVentureToSupabase,
+  fetchUserVentures,
+  saveNotificationToSupabase,
+  fetchUserNotifications,
+  markNotificationReadSupabase,
+  migrateLocalDataToSupabase,
+  uploadVentureArtifactToStorage
+};
 
-/**
- * Real-time synthesis of complete venture intelligence from user prompt
- */
-export async function submitVentureInput(data: {
-  startupDetails: StartupDetails;
-  problem: ProblemDetails;
-  solution: SolutionDetails;
-  targetCustomers: TargetCustomerDetails;
-}): Promise<VentureState> {
-  // 1. Generate full intelligence via Dual-API AI Engine (Gemini -> Groq -> Synthesized)
+export async function submitVentureInput(
+  data: {
+    startupDetails: StartupDetails;
+    problem: ProblemDetails;
+    solution: SolutionDetails;
+    targetCustomers: TargetCustomerDetails;
+  },
+  userId?: string
+): Promise<VentureState> {
   const ventureState = await generateFullVentureAnalysis(data);
+  const localId = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  (ventureState as any).id = localId;
 
-  // 2. Persist to Supabase if credentials are provided
   try {
-    const supabaseId = await saveVentureToSupabase(ventureState);
+    const supabaseId = await saveVentureToSupabase(ventureState, userId);
     if (supabaseId) {
       (ventureState as any).id = supabaseId;
     }
@@ -43,26 +79,32 @@ export async function submitVentureInput(data: {
     console.warn('Supabase persistence notice:', err);
   }
 
+  // Non-blocking Knowledge Graph sync to Neo4j AuraDB
+  syncVentureKnowledgeGraph({
+    ventureName: ventureState.startupDetails.name || 'Untitled Venture',
+    industry: ventureState.startupDetails.industry || 'General',
+    location: ventureState.startupDetails.location || 'Global',
+    locations: (ventureState.marketAnalysis?.recommendedLocations || []).map(l => l.place),
+    peers: (ventureState.competitorAnalysis?.peerNetwork || []).map(p => p.name)
+  }).catch(() => {});
+
   return ventureState;
 }
 
-/**
- * Real-time recalibration when founder refines an attribute
- */
 export async function refineVentureField(
   ventureState: VentureState,
   fieldName: string,
-  newValue: string
+  newValue: string,
+  userId?: string
 ): Promise<VentureState> {
-  // 1. Recalibrate via Dual-API AI Engine
   const recalibrated = await recalibrateVentureWithAI(ventureState, fieldName, newValue);
 
-  // 2. Persist log to Supabase
   try {
     const ventureId = (ventureState as any)?.id || null;
     if (ventureId && recalibrated.refinementHistory.length > 0) {
-      await saveRefinementToSupabase(ventureId, recalibrated.refinementHistory[0]);
+      await saveRefinementToSupabase(ventureId, recalibrated.refinementHistory[0], userId);
     }
+    await saveVentureToSupabase(recalibrated, userId);
   } catch (err) {
     console.warn('Supabase refinement logging notice:', err);
   }
@@ -70,37 +112,28 @@ export async function refineVentureField(
   return recalibrated;
 }
 
-/**
- * Interactive Cofounder Chat Query
- */
 export async function queryCofounder(
   message: string,
   venture: VentureState,
-  history: Array<{ role: 'user' | 'assistant'; content: string }> = []
+  history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+  userId?: string
 ): Promise<string> {
   const ventureId = (venture as any)?.id || null;
+  const ventureKey = ventureId || venture.startupDetails.name || 'default';
 
-  // 1. Save user query to Supabase
-  if (ventureId) {
-    saveCofounderMessageToSupabase(ventureId, 'user', message).catch(() => {});
-  }
+  saveCofounderMessageToSupabase(ventureId, 'user', message, userId, ventureKey).catch(() => {});
 
-  // 2. Generate AI response
   const aiReply = await askCofounderAI(message, venture, history);
 
-  // 3. Save assistant response to Supabase
-  if (ventureId) {
-    saveCofounderMessageToSupabase(ventureId, 'assistant', aiReply).catch(() => {});
-  }
+  saveCofounderMessageToSupabase(ventureId, 'assistant', aiReply, userId, ventureKey).catch(() => {});
 
   return aiReply;
 }
 
-/**
- * Fetch saved cofounder messages from Supabase
- */
 export async function getCofounderHistory(
-  ventureId: string | null
+  ventureId: string | null,
+  userId?: string,
+  ventureKeyFallback?: string
 ): Promise<Array<{ role: 'user' | 'assistant'; content: string; created_at: string }>> {
-  return fetchCofounderMessagesFromSupabase(ventureId);
+  return fetchCofounderMessagesFromSupabase(ventureId, userId, ventureKeyFallback);
 }
