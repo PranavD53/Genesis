@@ -1,31 +1,18 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
+import { upsertEncryptedProfile, logAuditEvent, deleteAccountData } from '../services/dataService';
 import {
-  supabase,
-  isSupabaseConfigured,
-  upsertEncryptedProfile,
-  logAuditEvent
-} from '../services/supabaseClient';
-import { sendAccessEmailViaBrevo } from '../services/emailService';
+  apiFetch,
+  ApiError,
+  getSessionToken,
+  setSessionToken,
+  isStorageUnavailable,
+  SESSION_EXPIRED_EVENT
+} from '../services/http';
+import { toast } from '../services/toast';
+import { track } from '../services/metrics';
 
 export type AuthMode = 'signin' | 'register';
-
-interface PendingAuthChallenge {
-  mode: AuthMode;
-  email: string;
-  user: User;
-  passwordDigest: string;
-  fullName: string;
-  phone?: string;
-  country?: string;
-}
-
-interface StoredAccountEntry {
-  userId: string;
-  fullName: string;
-  passwordDigest: string;
-  createdAt: string;
-}
 
 interface AuthContextType {
   user: User | null;
@@ -39,7 +26,12 @@ interface AuthContextType {
   openAccountSettings: () => void;
   closeAccountSettings: () => void;
   sendEmailOtp: (email: string, recipientName?: string) => Promise<{ error: string | null }>;
-  verifyEmailOtp: (email: string, token: string, type?: 'email' | 'signup') => Promise<{ error: string | null }>;
+  verifyEmailOtp: (
+    email: string,
+    token: string,
+    type?: 'email' | 'signup',
+    trustDevice?: boolean
+  ) => Promise<{ error: string | null }>;
   signUpWithPassword: (
     email: string,
     password: string,
@@ -51,491 +43,369 @@ interface AuthContextType {
     email: string,
     password: string
   ) => Promise<{ error: string | null; requiresOtp?: boolean }>;
+  requestPasswordReset: (email: string) => Promise<{ error: string | null }>;
+  resetPassword: (email: string, code: string, newPassword: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  /** Whether this browser is trusted to skip the email code for the signed-in account. */
+  isDeviceTrusted: boolean;
+  forgetTrustedDevice: () => void;
   deleteAccount: () => Promise<{ error: string | null }>;
 }
 
-const REGISTERED_ACCOUNTS_KEY = 'genesis_registered_accounts';
-const PENDING_CHALLENGE_KEY = 'genesis_pending_auth_challenge';
+/** Kept in memory only (never persisted) so "Resend code" can re-run the same request. */
+interface PendingAuthRequest {
+  mode: AuthMode;
+  email: string;
+  password: string;
+  fullName: string;
+  phone?: string;
+  country?: string;
+}
 
-async function hashPassword(password: string, email: string): Promise<string> {
+interface ServerUser {
+  id: string;
+  email: string;
+  fullName: string;
+  createdAt?: string;
+}
+
+const CACHED_USER_KEY = 'genesis_auth_user';
+/** Lets this browser skip the email code for 30 days (password still required). Not a session. */
+const TRUSTED_DEVICE_KEY = 'genesis_trusted_device';
+
+function readTrustedDevice(email: string): string | undefined {
   try {
-    const data = new TextEncoder().encode(`genesis:${email.toLowerCase().trim()}:${password}`);
-    const digest = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(digest))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
+    const stored = JSON.parse(localStorage.getItem(TRUSTED_DEVICE_KEY) || 'null');
+    return stored && stored.email === email && typeof stored.token === 'string' ? stored.token : undefined;
   } catch {
-    return btoa(`${email.toLowerCase()}:${password}`);
+    return undefined;
   }
 }
 
-function getLocalRegisteredAccounts(): Record<string, StoredAccountEntry> {
+function writeTrustedDevice(email: string, token: string | null): void {
   try {
-    const raw = localStorage.getItem(REGISTERED_ACCOUNTS_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveLocalRegisteredAccount(email: string, entry: StoredAccountEntry): void {
-  try {
-    const current = getLocalRegisteredAccounts();
-    current[email.toLowerCase().trim()] = entry;
-    localStorage.setItem(REGISTERED_ACCOUNTS_KEY, JSON.stringify(current));
+    if (token) localStorage.setItem(TRUSTED_DEVICE_KEY, JSON.stringify({ email, token }));
+    else localStorage.removeItem(TRUSTED_DEVICE_KEY);
   } catch {
     // ignore storage errors
   }
 }
 
+function toUser(u: ServerUser): User {
+  return {
+    id: u.id,
+    email: u.email,
+    aud: 'authenticated',
+    created_at: u.createdAt || new Date().toISOString(),
+    app_metadata: { provider: 'email_password_otp' },
+    user_metadata: { full_name: u.fullName }
+  } as User;
+}
+
+function errorText(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) return err.message;
+  return fallback;
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 /**
- * AuthProvider uses Brevo as the primary & ONLY email/OTP sender,
- * and uses Supabase strictly for database & profile storage (no supabase.auth calls).
+ * Password verification, OTP generation/verification and email delivery all happen on the
+ * Genesis server. The browser only holds the signed session token it receives afterwards.
  */
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [isAccountSettingsOpen, setIsAccountSettingsOpen] = useState<boolean>(false);
-  const [onAuthSuccessCallback, setOnAuthSuccessCallback] = useState<(() => void) | null>(null);
+  const onAuthSuccessRef = useRef<(() => void) | null>(null);
+  const [trustVersion, setTrustVersion] = useState(0);
+  const isDeviceTrusted = Boolean(user?.email && readTrustedDevice(user.email.toLowerCase()));
+  void trustVersion; // bumping it re-reads localStorage above
+  const forgetTrustedDevice = () => {
+    writeTrustedDevice('', null);
+    setTrustVersion(v => v + 1);
+  };
+  const pendingRef = useRef<PendingAuthRequest | null>(null);
 
-  const pendingChallengeRef = useRef<PendingAuthChallenge | null>(null);
-
-  const commitVerifiedSession = async (
-    verifiedUser: User,
-    extras: { mode: AuthMode; fullName: string; phone?: string; country?: string; passwordDigest: string }
-  ) => {
+  const establishSession = async (token: string, serverUser: ServerUser, isNewAccount: boolean) => {
+    setSessionToken(token);
+    const verifiedUser = toUser(serverUser);
     setUser(verifiedUser);
-    setSession(null);
-    localStorage.setItem('genesis_auth_user', JSON.stringify(verifiedUser));
+    localStorage.setItem(CACHED_USER_KEY, JSON.stringify(verifiedUser));
 
-    if (verifiedUser.email) {
-      saveLocalRegisteredAccount(verifiedUser.email, {
-        userId: verifiedUser.id,
-        fullName: extras.fullName,
-        passwordDigest: extras.passwordDigest,
-        createdAt: verifiedUser.created_at || new Date().toISOString()
-      });
-
-      // Persist account identity row in Supabase storage (public.app_users)
-      fetch('/api/auth/storage-commit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: verifiedUser.id,
-          email: verifiedUser.email,
-          fullName: extras.fullName,
-          passwordDigest: extras.passwordDigest
-        })
-      }).catch(() => {});
+    track(isNewAccount ? 'signup_completed' : 'signin_completed');
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (isNewAccount) {
+      await upsertEncryptedProfile(verifiedUser.id, {
+        fullName: serverUser.fullName,
+        phone: pending?.phone || '',
+        country: pending?.country || ''
+      }).catch(err => console.warn('Profile save notice:', err));
     }
-
-    await upsertEncryptedProfile(verifiedUser.id, {
-      fullName: extras.fullName,
-      phone: extras.phone,
-      country: extras.country
+    await logAuditEvent(verifiedUser.id, isNewAccount ? 'register_otp_verified' : 'signin_otp_verified', {
+      email: verifiedUser.email
     });
-
-    await logAuditEvent(
-      verifiedUser.id,
-      extras.mode === 'register' ? 'register_brevo_otp_verified' : 'signin_brevo_otp_reconfirmed',
-      { email: verifiedUser.email }
-    );
   };
 
   useEffect(() => {
+    // Remove data written by earlier builds that kept password digests and OTP codes in the browser.
     try {
-      const savedChallenge = sessionStorage.getItem(PENDING_CHALLENGE_KEY);
-      if (savedChallenge) {
-        pendingChallengeRef.current = JSON.parse(savedChallenge);
+      localStorage.removeItem('genesis_registered_accounts');
+      sessionStorage.removeItem('genesis_pending_auth_challenge');
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith('genesis_pending_otp_')) sessionStorage.removeItem(k);
       }
     } catch {
       // ignore
     }
 
-    // Handle 1-click Brevo link (?token=...&email=...)
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const token = params.get('token');
-      const email = params.get('email');
+    const params = new URLSearchParams(window.location.search);
+    const linkCode = params.get('token');
+    const linkEmail = params.get('email');
 
-      if (token && email) {
-        const cleanEmail = email.trim().toLowerCase();
-        const pendingKey = 'genesis_pending_otp_' + cleanEmail;
-        const pending = sessionStorage.getItem(pendingKey);
+    const restore = async () => {
+      // 1-click link from the verification email (?token=CODE&email=...)
+      if (linkCode && linkEmail) {
+        window.history.replaceState(null, '', window.location.pathname);
+        try {
+          const res = await apiFetch<{ token: string; user: ServerUser; isNewAccount: boolean }>(
+            '/api/auth/verify-otp',
+            { body: { email: linkEmail, code: linkCode } }
+          );
+          await establishSession(res.token, res.user, res.isNewAccount);
+          return;
+        } catch (err) {
+          console.warn('Email link verification notice:', errorText(err, 'link expired'));
+        }
+      }
 
-        if (pending) {
-          const { code, expiry } = JSON.parse(pending);
-          if (Date.now() < expiry && code === token.trim()) {
-            const challenge = pendingChallengeRef.current;
-            const magicUser: User =
-              challenge && challenge.email.toLowerCase() === cleanEmail
-                ? challenge.user
-                : {
-                    id: crypto.randomUUID(),
-                    app_metadata: { provider: 'brevo_otp' },
-                    user_metadata: { full_name: cleanEmail.split('@')[0] },
-                    aud: 'authenticated',
-                    created_at: new Date().toISOString(),
-                    email: email.trim()
-                  };
-
-            sessionStorage.removeItem(pendingKey);
-            sessionStorage.removeItem(PENDING_CHALLENGE_KEY);
-            pendingChallengeRef.current = null;
-            window.history.replaceState(null, '', window.location.pathname);
-            commitVerifiedSession(magicUser, {
-              mode: challenge?.mode || 'signin',
-              fullName: challenge?.fullName || cleanEmail.split('@')[0],
-              phone: challenge?.phone,
-              country: challenge?.country,
-              passwordDigest: challenge?.passwordDigest || ''
-            }).finally(() => setLoading(false));
-            return;
+      if (!getSessionToken()) {
+        localStorage.removeItem(CACHED_USER_KEY);
+        return;
+      }
+      try {
+        const { user: sessionUser } = await apiFetch<{ user: ServerUser }>('/api/auth/session');
+        const cached = (() => {
+          try {
+            return JSON.parse(localStorage.getItem(CACHED_USER_KEY) || 'null') as User | null;
+          } catch {
+            return null;
+          }
+        })();
+        setUser(toUser({ ...sessionUser, createdAt: cached?.id === sessionUser.id ? cached.created_at : undefined }));
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setSessionToken(null);
+          localStorage.removeItem(CACHED_USER_KEY);
+        } else {
+          // Server temporarily unreachable: keep the cached identity for the UI.
+          try {
+            const cached = localStorage.getItem(CACHED_USER_KEY);
+            if (cached) setUser(JSON.parse(cached));
+          } catch {
+            // ignore
           }
         }
       }
-    } catch (e) {
-      console.warn('OTP link check notice:', e);
-    }
+    };
 
-    try {
-      const localSavedUser = localStorage.getItem('genesis_auth_user');
-      if (localSavedUser) {
-        setUser(JSON.parse(localSavedUser));
-      }
-    } catch {
-      // ignore
-    }
+    restore().finally(() => setLoading(false));
+  }, []);
 
-    setLoading(false);
+  useEffect(() => {
+    const onExpired = () => {
+      if (!getSessionToken()) return;
+      setSessionToken(null);
+      setUser(null);
+      localStorage.removeItem(CACHED_USER_KEY);
+      setIsAccountSettingsOpen(false);
+      toast.error('Your session has expired. Please sign in again.', {
+        action: { label: 'Sign in', onClick: () => openAuthModalRef.current('signin') }
+      });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   const openAuthModal = (mode: AuthMode = 'signin', onAuthSuccess?: () => void) => {
     setAuthMode(mode);
-    setOnAuthSuccessCallback(onAuthSuccess ? () => onAuthSuccess : null);
+    // Switching tabs inside an open modal must not drop the pending post-login action.
+    if (onAuthSuccess) onAuthSuccessRef.current = onAuthSuccess;
+    else if (!isAuthModalOpen) onAuthSuccessRef.current = null;
     setIsAuthModalOpen(true);
   };
 
+  const openAuthModalRef = useRef(openAuthModal);
+  openAuthModalRef.current = openAuthModal;
+
   const closeAuthModal = () => {
-    pendingChallengeRef.current = null;
-    sessionStorage.removeItem(PENDING_CHALLENGE_KEY);
+    pendingRef.current = null;
+    onAuthSuccessRef.current = null;
     setIsAuthModalOpen(false);
-    setOnAuthSuccessCallback(null);
   };
 
   const openAccountSettings = () => setIsAccountSettingsOpen(true);
   const closeAccountSettings = () => setIsAccountSettingsOpen(false);
 
-  /**
-   * Dispatch a 6-digit OTP code exclusively via Brevo
-   */
-  const sendEmailOtp = async (
-    email: string,
-    recipientName: string = 'Founder'
-  ): Promise<{ error: string | null }> => {
-    const cleanEmail = email.trim();
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    const magicLink = `${window.location.origin}/?token=${otpCode}&email=${encodeURIComponent(cleanEmail)}`;
-
-    try {
-      sessionStorage.setItem(
-        'genesis_pending_otp_' + cleanEmail.toLowerCase(),
-        JSON.stringify({
-          code: otpCode,
-          expiry: Date.now() + 15 * 60 * 1000
-        })
-      );
-    } catch (e) {
-      console.warn('Failed to cache pending OTP:', e);
-    }
-
-    const emailResult = await sendAccessEmailViaBrevo(cleanEmail, otpCode, magicLink, recipientName);
-    if (emailResult.success) {
-      return { error: null };
-    }
-    return { error: emailResult.error || 'Brevo could not send your verification OTP email.' };
+  const finishSignIn = () => {
+    setIsAuthModalOpen(false);
+    const cb = onAuthSuccessRef.current;
+    onAuthSuccessRef.current = null;
+    cb?.();
   };
 
-  /**
-   * Verify 6-digit Brevo OTP before completing registration or sign-in
-   */
+  const requestOtp = async (pending: PendingAuthRequest): Promise<{ error: string | null; requiresOtp?: boolean }> => {
+    try {
+      const res = await apiFetch<{ ok: boolean; trusted?: boolean; token?: string; user?: ServerUser }>(
+        '/api/auth/request-otp',
+        {
+          body: {
+            mode: pending.mode,
+            email: pending.email,
+            password: pending.password,
+            fullName: pending.fullName,
+            deviceToken: pending.mode === 'signin' ? readTrustedDevice(pending.email) : undefined
+          },
+          timeoutMs: 20000
+        }
+      );
+      if (res.trusted && res.token && res.user) {
+        await establishSession(res.token, res.user, false);
+        finishSignIn();
+        return { error: null, requiresOtp: false };
+      }
+      pendingRef.current = pending;
+      return { error: null, requiresOtp: true };
+    } catch (err) {
+      return { error: errorText(err, 'Could not reach the Genesis server. Please try again.') };
+    }
+  };
+
+  /** Resend the verification code for the request currently in progress. */
+  const sendEmailOtp = async (_email: string, _recipientName?: string): Promise<{ error: string | null }> => {
+    if (!pendingRef.current) return { error: 'Please go back and submit your details again.' };
+    const { error } = await requestOtp(pendingRef.current);
+    return { error };
+  };
+
   const verifyEmailOtp = async (
     email: string,
     token: string,
-    type: 'email' | 'signup' = 'email'
+    _type: 'email' | 'signup' = 'email',
+    trustDevice = false
   ): Promise<{ error: string | null }> => {
-    const cleanEmail = email.trim();
-    const cleanToken = token.trim();
-
     try {
-      const pendingKey = 'genesis_pending_otp_' + cleanEmail.toLowerCase();
-      const pending = sessionStorage.getItem(pendingKey);
-      if (pending) {
-        const { code, expiry } = JSON.parse(pending);
-        if (Date.now() >= expiry) {
-          return { error: 'Your Brevo OTP code has expired. Please request a new code.' };
-        }
-        if (code !== cleanToken) {
-          return { error: 'Incorrect 6-digit Brevo OTP code. Please try again.' };
-        }
-
-        sessionStorage.removeItem(pendingKey);
-        const challenge = pendingChallengeRef.current;
-        pendingChallengeRef.current = null;
-        sessionStorage.removeItem(PENDING_CHALLENGE_KEY);
-
-        const verifiedUser: User =
-          challenge && challenge.email.toLowerCase() === cleanEmail.toLowerCase()
-            ? challenge.user
-            : {
-                id: crypto.randomUUID(),
-                app_metadata: { provider: 'brevo_otp' },
-                user_metadata: { full_name: cleanEmail.split('@')[0] },
-                aud: 'authenticated',
-                created_at: new Date().toISOString(),
-                email: cleanEmail
-              };
-
-        await commitVerifiedSession(verifiedUser, {
-          mode: challenge?.mode || (type === 'signup' ? 'register' : 'signin'),
-          fullName: challenge?.fullName || cleanEmail.split('@')[0],
-          phone: challenge?.phone,
-          country: challenge?.country,
-          passwordDigest: challenge?.passwordDigest || ''
-        });
-
-        setIsAuthModalOpen(false);
-        if (onAuthSuccessCallback) {
-          onAuthSuccessCallback();
-          setOnAuthSuccessCallback(null);
-        }
-        return { error: null };
+      const cleanEmail = email.trim().toLowerCase();
+      const res = await apiFetch<{ token: string; user: ServerUser; isNewAccount: boolean; deviceToken?: string }>(
+        '/api/auth/verify-otp',
+        { body: { email: cleanEmail, code: token.trim(), trustDevice } }
+      );
+      if (res.deviceToken) {
+        writeTrustedDevice(cleanEmail, res.deviceToken);
+        setTrustVersion(v => v + 1);
       }
-    } catch (e) {
-      console.warn('Brevo OTP verification notice:', e);
+      await establishSession(res.token, res.user, res.isNewAccount);
+      finishSignIn();
+      return { error: null };
+    } catch (err) {
+      return { error: errorText(err, 'Verification failed. Please try again.') };
     }
-
-    return { error: 'No active Brevo OTP challenge found. Request a new code.' };
   };
 
-  /**
-   * Register NEW founder -> check duplicate in Supabase storage & local registry -> send Brevo OTP
-   */
   const signUpWithPassword = async (
     email: string,
     password: string,
     fullName?: string,
     phone?: string,
     country?: string
-  ): Promise<{ error: string | null; requiresOtp?: boolean }> => {
+  ) => {
     const cleanEmail = email.trim().toLowerCase();
-    const cleanName = fullName?.trim() || cleanEmail.split('@')[0];
-
-    const localRegistry = getLocalRegisteredAccounts();
-    if (localRegistry[cleanEmail]) {
-      return { error: 'This email is already registered. Existing users cannot register again — please sign in.' };
-    }
-
-    // Check Supabase Storage (public.app_users) via /api/auth/check-user
-    try {
-      const checkRes = await fetch('/api/auth/check-user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail })
-      });
-      if (checkRes.ok) {
-        const checkJson = await checkRes.json();
-        if (checkJson.exists) {
-          return { error: 'This email is already registered. Existing users cannot register again — please sign in.' };
-        }
-      }
-    } catch {
-      // ignore if proxy unreachable
-    }
-
-    const passwordDigest = await hashPassword(password, cleanEmail);
-    const resolvedUser: User = {
-      id: crypto.randomUUID(),
-      app_metadata: { provider: 'brevo_otp_storage' },
-      user_metadata: { full_name: cleanName },
-      aud: 'authenticated',
-      created_at: new Date().toISOString(),
-      email: email.trim()
-    };
-
-    const challenge: PendingAuthChallenge = {
+    return requestOtp({
       mode: 'register',
-      email: email.trim(),
-      user: resolvedUser,
-      passwordDigest,
-      fullName: cleanName,
+      email: cleanEmail,
+      password,
+      fullName: fullName?.trim() || cleanEmail.split('@')[0],
       phone: phone?.trim() || '',
       country: country?.trim() || ''
-    };
-    pendingChallengeRef.current = challenge;
-    sessionStorage.setItem(PENDING_CHALLENGE_KEY, JSON.stringify(challenge));
-
-    // Send mandatory OTP exclusively via Brevo
-    const otpRes = await sendEmailOtp(email.trim(), cleanName);
-    if (otpRes.error) {
-      pendingChallengeRef.current = null;
-      sessionStorage.removeItem(PENDING_CHALLENGE_KEY);
-      return { error: otpRes.error };
-    }
-
-    return { error: null, requiresOtp: true };
+    });
   };
 
-  /**
-   * Sign In EXISTING founder with Email & Password ONLY -> verify against Supabase storage / local digest -> send Brevo OTP
-   */
-  const signInWithPassword = async (
-    email: string,
-    password: string
-  ): Promise<{ error: string | null; requiresOtp?: boolean }> => {
-    const cleanEmail = email.trim();
-    const lowerEmail = cleanEmail.toLowerCase();
-    const passwordDigest = await hashPassword(password, lowerEmail);
-    const localRegistry = getLocalRegisteredAccounts();
-    const localEntry = localRegistry[lowerEmail];
+  const signInWithPassword = async (email: string, password: string) => {
+    const cleanEmail = email.trim().toLowerCase();
+    return requestOtp({ mode: 'signin', email: cleanEmail, password, fullName: '' });
+  };
 
-    let verifiedUser: User | null = null;
-    let verifiedFullName = localEntry?.fullName || cleanEmail.split('@')[0];
-
-    // Check stored credentials in Supabase Postgres storage (public.app_users)
+  /** Always reports success for a valid email, so it can't be used to discover accounts. */
+  const requestPasswordReset = async (email: string): Promise<{ error: string | null }> => {
     try {
-      const remoteRes = await fetch('/api/auth/storage-verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: lowerEmail, passwordDigest })
-      });
-      if (remoteRes.ok) {
-        const remote = await remoteRes.json();
-        if (remote.checkedRemote && remote.found) {
-          if (!remote.valid) {
-            return { error: 'Incorrect password for this account.' };
-          }
-          verifiedFullName = remote.user?.fullName || verifiedFullName;
-          verifiedUser = {
-            id: remote.user.id,
-            app_metadata: { provider: 'brevo_otp_storage' },
-            user_metadata: { full_name: verifiedFullName },
-            aud: 'authenticated',
-            created_at: remote.user.createdAt || new Date().toISOString(),
-            email: cleanEmail
-          };
-        }
-      }
-    } catch {
-      // fall through to local registered store
+      await apiFetch('/api/auth/request-reset', { body: { email: email.trim().toLowerCase() }, timeoutMs: 20000 });
+      return { error: null };
+    } catch (err) {
+      return { error: errorText(err, 'Could not reach the Genesis server. Please try again.') };
     }
-
-    if (!verifiedUser) {
-      if (!localEntry) {
-        return { error: 'No registered account found for this email. Please register first.' };
-      }
-      if (localEntry.passwordDigest !== passwordDigest) {
-        return { error: 'Incorrect password. Please check your password and try again.' };
-      }
-      verifiedUser = {
-        id: localEntry.userId,
-        app_metadata: { provider: 'brevo_otp_storage' },
-        user_metadata: { full_name: localEntry.fullName },
-        aud: 'authenticated',
-        created_at: localEntry.createdAt,
-        email: cleanEmail
-      };
-    }
-
-    const challenge: PendingAuthChallenge = {
-      mode: 'signin',
-      email: cleanEmail,
-      user: verifiedUser,
-      passwordDigest,
-      fullName: verifiedFullName
-    };
-    pendingChallengeRef.current = challenge;
-    sessionStorage.setItem(PENDING_CHALLENGE_KEY, JSON.stringify(challenge));
-
-    // Mandatory Brevo OTP reconfirmation for every sign-in
-    const otpRes = await sendEmailOtp(cleanEmail, verifiedFullName);
-    if (otpRes.error) {
-      pendingChallengeRef.current = null;
-      sessionStorage.removeItem(PENDING_CHALLENGE_KEY);
-      return { error: otpRes.error };
-    }
-
-    return { error: null, requiresOtp: true };
   };
 
-  /**
-   * Delete Account & All Stored Data Permanently
-   */
+  /** Sets the new password and signs the user straight in. */
+  const resetPassword = async (email: string, code: string, newPassword: string): Promise<{ error: string | null }> => {
+    try {
+      const res = await apiFetch<{ token: string; user: ServerUser; isNewAccount: boolean }>('/api/auth/reset-password', {
+        body: { email: email.trim().toLowerCase(), code: code.trim(), newPassword }
+      });
+      pendingRef.current = null;
+      await establishSession(res.token, res.user, false);
+      await logAuditEvent(res.user.id, 'password_reset');
+      writeTrustedDevice('', null); // the old trust was revoked by the password change anyway
+      finishSignIn();
+      return { error: null };
+    } catch (err) {
+      return { error: errorText(err, 'Password reset failed. Please try again.') };
+    }
+  };
+
+  const clearLocalSession = () => {
+    pendingRef.current = null;
+    setSessionToken(null);
+    setUser(null);
+    localStorage.removeItem(CACHED_USER_KEY);
+    localStorage.removeItem('genesis_latest_venture');
+    setIsAccountSettingsOpen(false);
+  };
+
   const deleteAccount = async (): Promise<{ error: string | null }> => {
     if (!user) return { error: 'No user signed in' };
     const currentUserId = user.id;
-    const currentEmail = user.email?.toLowerCase().trim();
 
     try {
-      await logAuditEvent(currentUserId, 'account_deleted');
-      if (isSupabaseConfigured() && supabase) {
-        await supabase.from('cofounder_messages').delete().eq('user_id', currentUserId);
-        await supabase.from('notifications').delete().eq('user_id', currentUserId);
-        await supabase.from('ventures').delete().eq('user_id', currentUserId);
-        await supabase.from('profiles').delete().eq('id', currentUserId);
-        await supabase.from('app_users').delete().eq('id', currentUserId);
-      }
+      await deleteAccountData();
     } catch (err) {
-      console.warn('Failed to delete Supabase stored data:', err);
-    } finally {
-      if (currentEmail) {
-        const reg = getLocalRegisteredAccounts();
-        delete reg[currentEmail];
-        localStorage.setItem(REGISTERED_ACCOUNTS_KEY, JSON.stringify(reg));
+      if (!isStorageUnavailable(err)) {
+        return { error: errorText(err, 'Could not delete your cloud data. Please try again.') };
       }
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.includes(currentUserId)) {
-          localStorage.removeItem(k);
-        }
-      }
-      setUser(null);
-      setSession(null);
-      localStorage.removeItem('genesis_auth_user');
-      localStorage.removeItem('genesis_latest_venture');
-      setIsAccountSettingsOpen(false);
     }
 
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.includes(currentUserId)) localStorage.removeItem(k);
+    }
+    writeTrustedDevice('', null);
+    clearLocalSession();
     return { error: null };
   };
 
   const signOut = async (): Promise<void> => {
-    const currentUserId = user?.id;
-    pendingChallengeRef.current = null;
-    sessionStorage.removeItem(PENDING_CHALLENGE_KEY);
-
-    if (currentUserId) {
-      await logAuditEvent(currentUserId, 'user_signed_out');
-    }
-
-    setUser(null);
-    setSession(null);
-    localStorage.removeItem('genesis_auth_user');
-    localStorage.removeItem('genesis_latest_venture');
-    setIsAccountSettingsOpen(false);
+    if (user?.id) await logAuditEvent(user.id, 'user_signed_out');
+    clearLocalSession();
   };
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        session,
+        session: null,
         loading,
         isAuthModalOpen,
         authMode,
@@ -548,7 +418,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         verifyEmailOtp,
         signUpWithPassword,
         signInWithPassword,
+        requestPasswordReset,
+        resetPassword,
         signOut,
+        isDeviceTrusted,
+        forgetTrustedDevice,
         deleteAccount
       }}
     >

@@ -36,7 +36,7 @@ export const AnimatedVentureNeuralCanvas: React.FC = () => {
       <div className="absolute top-[16%] left-[8%] sm:left-[12%] p-3.5 rounded-2xl bg-[#0B0B0D]/90 dark:bg-[#0B0B0D]/90 light:bg-[#FFFFFF]/90 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] shadow-xl backdrop-blur-md animate-float space-y-1 text-left">
         <div className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#65A30D]" />
-          <span className="text-[9px] font-mono uppercase text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D]">MARKET TAM</span>
+          <span className="text-[11px] font-mono uppercase text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D]">MARKET TAM</span>
         </div>
         <div className="text-xs font-mono font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">₹28,500 Cr Target</div>
       </div>
@@ -45,7 +45,7 @@ export const AnimatedVentureNeuralCanvas: React.FC = () => {
       <div className="absolute top-[16%] right-[8%] sm:right-[12%] p-3.5 rounded-2xl bg-[#0B0B0D]/90 dark:bg-[#0B0B0D]/90 light:bg-[#FFFFFF]/90 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] shadow-xl backdrop-blur-md animate-float-delayed space-y-1 text-left">
         <div className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#FACC15]" />
-          <span className="text-[9px] font-mono uppercase text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D]">REVENUE MODEL</span>
+          <span className="text-[11px] font-mono uppercase text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D]">REVENUE MODEL</span>
         </div>
         <div className="text-xs font-mono font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">₹7,500/mo SaaS Fee</div>
       </div>
@@ -54,7 +54,7 @@ export const AnimatedVentureNeuralCanvas: React.FC = () => {
       <div className="absolute bottom-[16%] left-[8%] sm:left-[12%] p-3.5 rounded-2xl bg-[#0B0B0D]/90 dark:bg-[#0B0B0D]/90 light:bg-[#FFFFFF]/90 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] shadow-xl backdrop-blur-md animate-float-delayed space-y-1 text-left">
         <div className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#65A30D]" />
-          <span className="text-[9px] font-mono uppercase text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D]">FINANCIAL RUNWAY</span>
+          <span className="text-[11px] font-mono uppercase text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D]">FINANCIAL RUNWAY</span>
         </div>
         <div className="text-xs font-mono font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">Break-Even Month 14</div>
       </div>
@@ -63,7 +63,7 @@ export const AnimatedVentureNeuralCanvas: React.FC = () => {
       <div className="absolute bottom-[16%] right-[8%] sm:right-[12%] p-3.5 rounded-2xl bg-[#0B0B0D]/90 dark:bg-[#0B0B0D]/90 light:bg-[#FFFFFF]/90 border border-[#B8A7FF]/40 dark:border-[#B8A7FF]/40 light:border-[#FACC15]/60 shadow-xl backdrop-blur-md animate-float space-y-1 text-left">
         <div className="flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#FACC15]" />
-          <span className="text-[9px] font-mono uppercase text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">VERDICT</span>
+          <span className="text-[11px] font-mono uppercase text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">VERDICT</span>
         </div>
         <div className="text-xs font-mono font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">PROMISING VENTURE</div>
       </div>
@@ -74,7 +74,7 @@ export const AnimatedVentureNeuralCanvas: React.FC = () => {
         <span className="text-xs font-mono font-bold tracking-widest text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">
           GENESIS
         </span>
-        <span className="text-[9px] font-mono uppercase tracking-widest text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D] mt-0.5">
+        <span className="text-[11px] font-mono uppercase tracking-widest text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#65A30D] mt-0.5">
           INTELLIGENCE
         </span>
       </div>
@@ -91,7 +91,7 @@ export const ConnectedArchitectureVisual: React.FC = () => {
   return (
     <div className="relative w-full max-w-4xl mx-auto p-8 rounded-3xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE]/80 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] backdrop-blur-xl">
       <div className="text-center mb-8">
-        <span className="text-[10px] uppercase font-mono tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
+        <span className="text-xs uppercase font-mono tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
           SYSTEM ARCHITECTURE
         </span>
         <h3 className="text-xl font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] mt-1">
@@ -103,15 +103,15 @@ export const ConnectedArchitectureVisual: React.FC = () => {
         {/* Left Inputs */}
         <div className="md:col-span-3 space-y-3">
           <div className="p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-xs font-mono text-left transition-transform hover:-translate-y-0.5">
-            <span className="text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block text-[9px]">INPUT 01</span>
+            <span className="text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block text-[11px]">INPUT 01</span>
             <span className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">FOUNDER IDEA & PROBLEM</span>
           </div>
           <div className="p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-xs font-mono text-left transition-transform hover:-translate-y-0.5">
-            <span className="text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block text-[9px]">INPUT 02</span>
+            <span className="text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block text-[11px]">INPUT 02</span>
             <span className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">TARGET CUSTOMER NEEDS</span>
           </div>
           <div className="p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-xs font-mono text-left transition-transform hover:-translate-y-0.5">
-            <span className="text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block text-[9px]">INPUT 03</span>
+            <span className="text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block text-[11px]">INPUT 03</span>
             <span className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">INITIAL CAPITAL & RUNWAY</span>
           </div>
         </div>
@@ -127,7 +127,7 @@ export const ConnectedArchitectureVisual: React.FC = () => {
           <h4 className="text-sm font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] mt-1">
             Venture Synthesis & Signal Processing
           </h4>
-          <div className="mt-4 grid grid-cols-3 gap-2 w-full text-[9px] font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A]">
+          <div className="mt-4 grid grid-cols-3 gap-2 w-full text-[11px] font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A]">
             <span className="p-1.5 rounded bg-white/5 dark:bg-white/5 light:bg-[#FFFFFF] border border-white/5 light:border-[#E6D9C4]">MARKET</span>
             <span className="p-1.5 rounded bg-white/5 dark:bg-white/5 light:bg-[#FFFFFF] border border-white/5 light:border-[#E6D9C4]">MODEL</span>
             <span className="p-1.5 rounded bg-white/5 dark:bg-white/5 light:bg-[#FFFFFF] border border-white/5 light:border-[#E6D9C4]">FINANCE</span>
@@ -137,11 +137,11 @@ export const ConnectedArchitectureVisual: React.FC = () => {
         {/* Right Output */}
         <div className="md:col-span-3 space-y-3">
           <div className="p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-[#B8A7FF]/40 dark:border-[#B8A7FF]/40 light:border-[#65A30D]/40 text-xs font-mono text-left transition-transform hover:-translate-y-0.5">
-            <span className="text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] block text-[9px] font-bold">OUTPUT 01</span>
+            <span className="text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] block text-[11px] font-bold">OUTPUT 01</span>
             <span className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">STRATEGIC VERDICT</span>
           </div>
           <div className="p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-[#B8A7FF]/40 dark:border-[#B8A7FF]/40 light:border-[#65A30D]/40 text-xs font-mono text-left transition-transform hover:-translate-y-0.5">
-            <span className="text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] block text-[9px] font-bold">OUTPUT 02</span>
+            <span className="text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] block text-[11px] font-bold">OUTPUT 02</span>
             <span className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">EXECUTION ROADMAP</span>
           </div>
         </div>

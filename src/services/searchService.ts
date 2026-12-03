@@ -1,3 +1,6 @@
+import { apiFetch } from './http';
+import { getServerStatus } from './serverStatus';
+
 /**
  * Live Web Competitor, Macro (FRED), Financial Benchmark (Alpha Vantage),
  * Breaking News (NewsAPI), Search (Tavily / Serper / SerpAPI) & Neo4j Graph Sync Service
@@ -36,17 +39,17 @@ export interface MultiAngleSearchBundle {
   macroAndNews: ServerLiveIntelBundle | null;
 }
 
-const TAVILY_KEY = import.meta.env.VITE_TAVILY_API_KEY || import.meta.env.TAVILY_API_KEY || '';
-const SERPER_KEY = import.meta.env.VITE_SERPER_API_KEY || import.meta.env.SERPER_API_KEY || '';
-
 export function isLiveSearchConfigured(): boolean {
-  return Boolean((TAVILY_KEY && TAVILY_KEY.trim().length > 0) || (SERPER_KEY && SERPER_KEY.trim().length > 0));
+  const s = getServerStatus();
+  return Boolean(s && (s.search.tavily || s.search.serper));
 }
 
 export function getActiveSearchProvider(): 'tavily' | 'serper' | 'serpapi+news' | 'none' {
-  if (TAVILY_KEY && TAVILY_KEY.trim().length > 0) return 'tavily';
-  if (SERPER_KEY && SERPER_KEY.trim().length > 0) return 'serper';
-  return 'serpapi+news';
+  const s = getServerStatus();
+  if (!s) return 'none';
+  if (s.search.tavily) return 'tavily';
+  if (s.search.serper) return 'serper';
+  return s.search.serpApi ? 'serpapi+news' : 'none';
 }
 
 async function fetchServerLiveIntel(
@@ -60,92 +63,26 @@ async function fetchServerLiveIntel(
       location: location || '',
       q: query
     });
-    const res = await fetch(`/api/data/live-intel?${params.toString()}`, {
-      signal: AbortSignal.timeout(5500)
+    const json = await apiFetch<ServerLiveIntelBundle>(`/api/data/live-intel?${params.toString()}`, {
+      timeoutMs: 8000
     });
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json?.ok ? (json as ServerLiveIntelBundle) : null;
+    return json?.ok ? json : null;
   } catch {
     return null;
   }
 }
 
-async function searchWithTavily(searchQuery: string, apiKey: string, maxResults = 5): Promise<LiveSearchResult> {
-  const response = await fetch('https://api.tavily.com/search', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      api_key: apiKey.trim(),
-      query: searchQuery,
-      search_depth: 'basic',
-      include_answer: true,
-      max_results: maxResults
-    })
-  });
-
-  if (!response.ok) {
-    throw new Error(`Tavily Error (${response.status})`);
-  }
-
-  const data = await response.json();
-  return {
-    provider: 'tavily',
-    query: searchQuery,
-    summary: data.answer || '',
-    sources: (data.results || []).map((r: any) => ({
-      title: r.title || 'Market Source',
-      url: r.url || '',
-      snippet: r.content || ''
-    }))
-  };
-}
-
-async function searchWithSerper(searchQuery: string, apiKey: string, num = 5): Promise<LiveSearchResult> {
-  const response = await fetch('https://google.serper.dev/search', {
-    method: 'POST',
-    headers: {
-      'X-API-KEY': apiKey.trim(),
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ q: searchQuery, num })
-  });
-
-  if (!response.ok) {
-    throw new Error(`Serper Error (${response.status})`);
-  }
-
-  const data = await response.json();
-  return {
-    provider: 'serper',
-    query: searchQuery,
-    summary: data.answerBox?.snippet || data.knowledgeGraph?.description || '',
-    sources: (data.organic || []).map((r: any) => ({
-      title: r.title || 'Market Reference',
-      url: r.link || '',
-      snippet: r.snippet || ''
-    }))
-  };
-}
-
+/** Tavily -> Serper failover, executed on the server so the API keys stay private. */
 async function executeSearchQuery(query: string, maxResults = 5): Promise<LiveSearchResult | null> {
-  if (TAVILY_KEY && TAVILY_KEY.trim().length > 0) {
-    try {
-      return await searchWithTavily(query, TAVILY_KEY, maxResults);
-    } catch (err) {
-      console.warn('Tavily failed, trying Serper fallback...', err);
-    }
+  try {
+    const { result } = await apiFetch<{ result: LiveSearchResult | null }>('/api/search', {
+      body: { query, maxResults },
+      timeoutMs: 12000
+    });
+    return result;
+  } catch {
+    return null;
   }
-
-  if (SERPER_KEY && SERPER_KEY.trim().length > 0) {
-    try {
-      return await searchWithSerper(query, SERPER_KEY, maxResults);
-    } catch (err) {
-      console.warn('Serper fallback failed:', err);
-    }
-  }
-
-  return null;
 }
 
 export async function fetchLiveCompetitorIntelligence(venture: {
@@ -242,7 +179,7 @@ export async function fetchLiveSignalUpdates(venture: {
   if (combinedSources.length === 0) return null;
 
   const macroSummary = serverBundle?.macro
-    ? `Live Macro (${serverBundle.macro.observationDate}): Fed Funds Rate ${serverBundle.macro.fedFundsRate}%${
+    ? `Live Macro (${serverBundle.macro.observationDate}): Fed Funds Rate ${serverBundle.macro.fedFundsRate}${
         serverBundle.sectorBenchmark
           ? `, Sector ${serverBundle.sectorBenchmark.symbol} ${serverBundle.sectorBenchmark.changePercent}`
           : ''
@@ -261,6 +198,7 @@ export async function fetchLiveSignalUpdates(venture: {
  * Sync Venture Entities into Neo4j Aura Knowledge Graph
  */
 export async function syncVentureKnowledgeGraph(payload: {
+  ventureId?: string | null;
   ventureName: string;
   industry: string;
   location: string;
@@ -268,15 +206,11 @@ export async function syncVentureKnowledgeGraph(payload: {
   peers: string[];
 }): Promise<{ synced: boolean; reason?: string }> {
   try {
-    const res = await fetch('/api/graph/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(5000)
+    return await apiFetch<{ synced: boolean; reason?: string }>('/api/graph/sync', {
+      body: payload,
+      timeoutMs: 8000
     });
-    if (!res.ok) return { synced: false, reason: `HTTP ${res.status}` };
-    return await res.json();
-  } catch {
-    return { synced: false, reason: 'Offline' };
+  } catch (err: any) {
+    return { synced: false, reason: err?.message || 'Offline' };
   }
 }

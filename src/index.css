@@ -205,6 +205,43 @@ html.light textarea::placeholder {
   .transition-colors {
     transition: none !important;
   }
+  /* Everything else too: Tailwind's animate-ping/animate-in, hover scaling, smooth scrolling. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Accessibility: a visible focus ring for keyboard users (mouse clicks don't show it). */
+:focus-visible {
+  outline: 2px solid #b8a7ff;
+  outline-offset: 2px;
+}
+.light :focus-visible {
+  outline-color: #8c6d15;
+}
+
+/* Skip link: hidden until focused with the keyboard. */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  background: #b8a7ff;
+  color: #050505;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
 }
 
 /* Custom scrollbar */
@@ -405,4 +442,98 @@ html.light .chat-markdown-content h4 {
   .break-inside-avoid {
     break-inside: avoid !important;
   }
+}
+
+/* Touch screens: icon-only buttons get a 44px tap target. */
+@media (pointer: coarse) {
+  button[aria-label] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Phones: 16px inputs stop iOS from zooming the page when a field is focused. */
+@media (max-width: 639px) {
+  input.text-sm,
+  input.text-xs,
+  textarea.text-sm,
+  textarea.text-xs,
+  select.text-sm {
+    font-size: 16px;
+  }
+}
+
+/* Shared venture brief (rendered Markdown). */
+.venture-brief {
+  line-height: 1.65;
+  font-size: 0.95rem;
+}
+.venture-brief h1 {
+  font-size: 2rem;
+  font-weight: 600;
+  margin: 1rem 0 0.75rem;
+  letter-spacing: -0.02em;
+}
+.venture-brief h2 {
+  font-size: 0.8rem;
+  font-family: ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #b8a7ff;
+  margin: 2.25rem 0 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.venture-brief p,
+.venture-brief ul,
+.venture-brief ol {
+  margin: 0.6rem 0;
+}
+.venture-brief ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.venture-brief ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.venture-brief strong {
+  color: #fff;
+}
+.venture-brief table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.75rem 0;
+  font-size: 0.85rem;
+}
+.venture-brief th,
+.venture-brief td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  min-width: 8rem;
+}
+.venture-brief th {
+  background: rgba(255, 255, 255, 0.05);
+}
+.venture-brief hr {
+  margin: 2rem 0 1rem;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.venture-brief em {
+  color: #a7a7ad;
+}
+html.light .venture-brief h2 {
+  color: #8c6d15;
+  border-color: #e6d9c4;
+}
+html.light .venture-brief strong {
+  color: #1c3b2b;
+}
+html.light .venture-brief th,
+html.light .venture-brief td {
+  border-color: #e6d9c4;
 }

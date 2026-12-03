@@ -62,7 +62,7 @@ export const ConversationalIntake: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15] font-bold block">
-                GENESIS VENTURE OPERATING SYSTEM â€¢ PROMPT INTAKE
+                GENESIS VENTURE OPERATING SYSTEM • PROMPT INTAKE
               </span>
               <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B] mt-1">
                 How can I help build your business?
@@ -177,7 +177,7 @@ export const ConversationalIntake: React.FC = () => {
                     onClick={() => setPromptInput(ex)}
                     className="text-left p-3 rounded-xl bg-white/5 hover:bg-white/10 dark:bg-white/5 dark:hover:bg-white/10 light:bg-[#F7F1E5] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32] transition-colors"
                   >
-                    â€œ{ex}â€
+                    “{ex}”
                   </button>
                 ))}
               </div>
@@ -222,7 +222,7 @@ export const ConversationalIntake: React.FC = () => {
               <div className="text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]">
                 {intakeReadiness.isReady ? (
                   <span className="text-emerald-400 font-bold">
-                    âœ“ All core context captured! Ready to survey all 11 risks, resources, 12â€“24m cash forecast & 90-day plan.
+                    ✓ All core context captured! Ready to survey all 11 risks, resources, 12–24m cash forecast & 90-day plan.
                   </span>
                 ) : (
                   <span>

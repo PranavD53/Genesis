@@ -95,7 +95,7 @@ export const ContinuousSignalFeed: React.FC = () => {
   const unreadCount = signals.filter(s => !s.acknowledged).length;
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-20 px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] transition-colors duration-300">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-20 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] transition-colors duration-300">
       <div className="w-full max-w-5xl mx-auto space-y-8 text-left">
         {/* Navigation & Stage Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 dark:border-white/10 light:border-[#E6D9C4] pb-6">
@@ -180,7 +180,7 @@ export const ContinuousSignalFeed: React.FC = () => {
                       : 'bg-white/5 border-white/10 text-[#A7A7AD]'
                   }`}
                 >
-                  {active ? 'âœ“ ' : '+ '}
+                  {active ? '✓ ' : '+ '}
                   {topic}
                 </button>
               );
@@ -199,7 +199,7 @@ export const ContinuousSignalFeed: React.FC = () => {
           {signals.length === 0 ? (
             <GlassPanel padding="large" className="text-center font-mono space-y-3">
               <p className="text-sm text-[#A7A7AD]">
-                No alerts recorded yet. Click â€œScan Live Signals Nowâ€ to sweep competitor moves, loan programs, and market shifts.
+                No alerts recorded yet. Click “Scan Live Signals Now” to sweep competitor moves, loan programs, and market shifts.
               </p>
             </GlassPanel>
           ) : (
@@ -234,7 +234,7 @@ export const ContinuousSignalFeed: React.FC = () => {
                       <span className="text-sm font-bold uppercase tracking-wider text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35]">
                         {sig.category}
                       </span>
-                      <span className="text-[#74747B] text-sm">â€¢</span>
+                      <span className="text-[#74747B] text-sm">•</span>
                       <span className="text-sm text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
                         {sig.timestamp}
                       </span>
@@ -302,7 +302,7 @@ export const ContinuousSignalFeed: React.FC = () => {
         </div>
 
         {/* Bottom Navigation */}
-        <div className="flex justify-between items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
           <button
             onClick={() => setStage('roadmap')}
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-mono font-medium text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] hover:text-[#F5F5F5]"
@@ -313,7 +313,7 @@ export const ContinuousSignalFeed: React.FC = () => {
 
           <button
             onClick={() => setStage('opening')}
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
           >
             LANDING PAGE
             <ArrowRight className="w-4 h-4" />

@@ -1,4 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { toast } from '../../services/toast';
+import { track } from '../../services/metrics';
+import { PlanCheckoutDialog, CheckoutPlan } from './PlanCheckoutDialog';
+import { ExpertBookingDialog } from './ExpertBookingDialog';
+import { PlansPanel } from './PlansPanel';
+import { ExpertsPanel } from './ExpertsPanel';
 import { useVenture } from '../../context/VentureContext';
 import { useAuth } from '../../context/AuthContext';
 import { GlassPanel } from '../ui/GlassPanel';
@@ -8,7 +14,8 @@ import {
   initiateRazorpayPayment,
   isRazorpayConfigured
 } from '../../services/api';
-import { VETTED_EXPERTS_DIRECTORY, VENTURE_OS_PLANS, VettedExpert } from '../../data/ventureOsCatalog';
+import { VETTED_EXPERTS_DIRECTORY, VettedExpert } from '../../data/ventureOsCatalog';
+import { fetchActivePlan, PlanName } from '../../services/dataService';
 import {
   LayoutDashboard,
   Wand2,
@@ -21,9 +28,7 @@ import {
   Check,
   RefreshCw,
   AlertTriangle,
-  ArrowRight,
-  Star,
-  Calendar
+  ArrowRight
 } from 'lucide-react';
 
 const WORKSPACE_TEMPLATES = [
@@ -57,12 +62,28 @@ export const VentureOperatingSystemView: React.FC = () => {
   const [copiedDoc, setCopiedDoc] = useState(false);
 
   // Expert Marketplace State & Razorpay Payment Feedback
-  const { user } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const [expertFilter, setExpertFilter] = useState<string>('All');
   const [bookingExpert, setBookingExpert] = useState<VettedExpert | null>(null);
   const [bookingTopic, setBookingTopic] = useState('');
   const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
   const [isPaying, setIsPaying] = useState(false);
+  // Source of truth for the plan: the server's record of verified payments.
+  const [serverPlan, setServerPlan] = useState<{ plan: PlanName; paidUntil: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setServerPlan(null);
+      return;
+    }
+    let active = true;
+    fetchActivePlan().then(p => {
+      if (active) setServerPlan(p);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   const ops = venture.operatingMetrics || {
     monthlyRevenueValue: 0,
@@ -70,12 +91,13 @@ export const VentureOperatingSystemView: React.FC = () => {
     cashBalanceValue: 0,
     customersAcquired: 0,
     activePipelineLeads: 0,
-    currencySymbol: 'â‚¹',
+    currencySymbol: '₹',
     weeklyGoals: [],
     bookedExperts: [],
     activePlan: 'Free / Explorer'
   };
 
+  const activePlan: string = serverPlan?.plan || ops.activePlan;
   const netMonthlyCash = ops.monthlyRevenueValue - ops.monthlyExpenseValue;
   const runwayMonths =
     netMonthlyCash < 0 && ops.cashBalanceValue > 0
@@ -86,23 +108,29 @@ export const VentureOperatingSystemView: React.FC = () => {
 
   const handleGenerateDoc = async () => {
     setIsGeneratingDoc(true);
-    const content = await generateWorkspaceArtifact(venture, selectedArtifact, extraNotes);
-    setGeneratedOutput(content);
-    setIsGeneratingDoc(false);
+    try {
+      const content = await generateWorkspaceArtifact(venture, selectedArtifact, extraNotes);
+      setGeneratedOutput(content);
+    } catch (err) {
+      toast.error(`The document couldn't be generated${err instanceof Error && err.message ? `: ${err.message}` : ''}.`);
+    } finally {
+      setIsGeneratingDoc(false);
+    }
   };
 
   const handleConfirmBooking = async () => {
     if (!bookingExpert) return;
-    const numericRate = Number(bookingExpert.rate.replace(/[^\d]/g, '')) || 1499;
 
     if (isRazorpayConfigured()) {
       setIsPaying(true);
       const payRes = await initiateRazorpayPayment({
-        amountInInr: numericRate,
-        title: `Expert Session: ${bookingExpert.name}`,
-        description: `${bookingExpert.category} â€” ${bookingExpert.deliverables}`,
+        kind: 'expert',
+        itemId: bookingExpert.id,
+        description: `${bookingExpert.category} — ${bookingExpert.deliverables}`,
         prefillEmail: user?.email || '',
-        prefillName: user?.user_metadata?.full_name || 'Founder'
+        prefillName: user?.user_metadata?.full_name || 'Founder',
+        ventureId: (venture as any)?.id || null,
+        topic: bookingTopic.trim()
       });
       setIsPaying(false);
 
@@ -110,9 +138,14 @@ export const VentureOperatingSystemView: React.FC = () => {
         setPaymentNotice('Razorpay checkout closed before completion.');
         return;
       }
-      if (payRes.status === 'paid') {
-        setPaymentNotice(`Razorpay Test Payment Confirmed (${payRes.paymentId}) for ${bookingExpert.name}!`);
+      if (payRes.status === 'error') {
+        const msg = payRes.message || 'Payment failed — the session was not booked.';
+        setPaymentNotice(msg);
+        toast.error(msg);
+        return;
       }
+      setPaymentNotice(`Payment verified (${payRes.paymentId}) for ${bookingExpert.name}!`);
+      toast.success(`Payment confirmed — your session with ${bookingExpert.name} is booked.`);
     }
 
     bookExpertSession({
@@ -125,46 +158,67 @@ export const VentureOperatingSystemView: React.FC = () => {
     setBookingTopic('');
   };
 
-  const handleSelectPlan = async (plan: { name: string; price: string }) => {
-    if (plan.name === 'Free / Explorer' || plan.name === 'Institutional' || !isRazorpayConfigured()) {
+  const [checkoutPlan, setCheckoutPlan] = useState<CheckoutPlan | null>(null);
+
+  const handleSelectPlan = async (plan: CheckoutPlan) => {
+    if (plan.name === 'Free / Explorer') {
+      if (serverPlan && serverPlan.plan !== 'Free / Explorer' && serverPlan.paidUntil) {
+        setPaymentNotice(
+          `Your ${serverPlan.plan} plan is paid until ${new Date(serverPlan.paidUntil).toLocaleDateString()}; it will not renew automatically.`
+        );
+        return;
+      }
       updateOperatingMetrics({ activePlan: plan.name as any });
       setPaymentNotice(`Switched Venture OS workspace to ${plan.name}.`);
       return;
     }
+    if (!user) {
+      setPaymentNotice('Sign in to purchase a plan.');
+      openAuthModal('signin');
+      return;
+    }
+    if (plan.name === 'Institutional') {
+      setPaymentNotice('Institutional licenses are arranged directly — contact the Genesis team for a quote.');
+      return;
+    }
+    if (!isRazorpayConfigured()) {
+      setPaymentNotice('Online payments are not configured yet, so paid plans cannot be activated.');
+      return;
+    }
 
-    const numericPrice = Number(plan.price.replace(/[^\d]/g, '').slice(0, 4)) || 999;
+    // Review the exact charge first; the dialog opens Razorpay via payForPlan.
+    track('checkout_opened', { props: { plan: plan.name } });
+    setCheckoutPlan(plan);
+  };
+
+  const payForPlan = async (plan: CheckoutPlan) => {
     setIsPaying(true);
     const payRes = await initiateRazorpayPayment({
-      amountInInr: numericPrice,
-      title: `Genesis OS â€” ${plan.name} Plan`,
-      description: `Monthly Subscription Upgrade (${plan.price})`,
+      kind: 'plan',
+      itemId: plan.name,
+      description: `${plan.name} plan`,
       prefillEmail: user?.email || '',
       prefillName: user?.user_metadata?.full_name || 'Founder'
     });
     setIsPaying(false);
-
     if (payRes.status === 'paid') {
+      track('payment_completed', { props: { kind: 'plan', plan: plan.name } });
       updateOperatingMetrics({ activePlan: plan.name as any });
-      setPaymentNotice(`Razorpay Subscription Payment Confirmed (${payRes.paymentId}) â€” Welcome to ${plan.name}!`);
-    } else if (payRes.status === 'error') {
-      setPaymentNotice(payRes.message || 'Could not start Razorpay checkout.');
+      fetchActivePlan().then(p => p && setServerPlan(p));
+      setPaymentNotice(`Payment verified (${payRes.paymentId}) — welcome to ${plan.name}!`);
     }
+    return payRes;
   };
 
-  const categories = ['All', 'Accounting / CA', 'Legal & IP', 'Design', 'Engineering', 'Marketing', 'Fundraising'];
-  const visibleExperts =
-    expertFilter === 'All'
-      ? VETTED_EXPERTS_DIRECTORY
-      : VETTED_EXPERTS_DIRECTORY.filter(e => e.category === expertFilter);
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
       <div className="w-full max-w-6xl mx-auto space-y-8 text-left">
         {/* Header & Tier Badge */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] block">
-              VENTURE OPERATING SYSTEM â€¢ POST-LAUNCH EXECUTION
+              VENTURE OPERATING SYSTEM • POST-LAUNCH EXECUTION
             </span>
             <h1 className="text-3xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
               RUN, MEASURE & ESCALATE TO EXPERTS
@@ -173,7 +227,7 @@ export const VentureOperatingSystemView: React.FC = () => {
 
           <div className="flex items-center gap-2 font-mono text-sm">
             <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]">
-              Plan: <strong className="text-[#B8A7FF]">{ops.activePlan}</strong>
+              Plan: <strong className="text-[#B8A7FF]">{activePlan}</strong>
             </span>
           </div>
         </div>
@@ -382,7 +436,7 @@ export const VentureOperatingSystemView: React.FC = () => {
                   rows={3}
                   value={extraNotes}
                   onChange={e => setExtraNotes(e.target.value)}
-                  placeholder="Optional custom focus (e.g. target â‚¹2,999/mo pricing or highlight Bengaluru pilot results)..."
+                  placeholder="Optional custom focus (e.g. target ₹2,999/mo pricing or highlight Bengaluru pilot results)..."
                   className="w-full p-3 rounded-xl bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-white border border-white/15 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none"
                 />
 
@@ -423,7 +477,7 @@ export const VentureOperatingSystemView: React.FC = () => {
                     </div>
                   ) : (
                     <div className="flex-1 flex items-center justify-center text-sm text-[#A7A7AD] text-center py-12">
-                      Pick any document type on the left and click â€œGenerate Live Artifactâ€ to draft it grounded in your venture's DNA and metrics.
+                      Pick any document type on the left and click “Generate Live Artifact” to draft it grounded in your venture's DNA and metrics.
                     </div>
                   )}
                 </GlassPanel>
@@ -436,206 +490,51 @@ export const VentureOperatingSystemView: React.FC = () => {
         {/* TAB 3: VETTED EXPERT MARKETPLACE DIRECTORY                   */}
         {/* ============================================================ */}
         {activeTab === 'experts' && (
-          <div className="space-y-6 font-mono">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold uppercase text-[#B8A7FF]">
-                  EXPERT ESCALATION: VETTED CAs, LAWYERS, DESIGNERS, ENGINEERS & MENTORS
-                </h2>
-                <p className="text-sm text-[#A7A7AD]">
-                  Book standardized deliverable sessions when regulated filings, brand design, or technical architecture need human expertise.
-                </p>
-              </div>
-            </div>
-
-            {ops.bookedExperts.length > 0 && (
-              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2 text-sm">
-                <span className="text-xs font-bold uppercase text-emerald-400 block">
-                  BOOKED EXPERT SESSIONS ({ops.bookedExperts.length})
-                </span>
-                {ops.bookedExperts.map((b, i) => (
-                  <div key={i} className="flex flex-wrap justify-between gap-2 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-                    <span>
-                      <strong>{b.expertName}</strong> ({b.specialty}) â€” {b.topic}
-                    </span>
-                    <span className="text-emerald-400">Requested ({b.bookedAt})</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-1.5 text-xs">
-              {categories.map(cat => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setExpertFilter(cat)}
-                  className={`px-3 py-1.5 rounded-full border ${
-                    expertFilter === cat
-                      ? 'bg-[#B8A7FF] text-[#050505] font-bold border-transparent'
-                      : 'bg-white/5 border-white/10 text-[#A7A7AD]'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-              {visibleExperts.map(exp => (
-                <div
-                  key={exp.id}
-                  className="p-5 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] flex flex-col justify-between space-y-4"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded bg-[#B8A7FF]/20 text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15] text-xs font-bold uppercase">
-                        {exp.category}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-400 font-bold">
-                        <Star className="w-3 h-3 fill-amber-400" /> {exp.rating}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="text-sm font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-                        {exp.name}
-                      </h3>
-                      <p className="text-sm text-[#A7A7AD]">{exp.role}</p>
-                    </div>
-
-                    <p className="text-xs text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#58724A]">
-                      {exp.experience} â€¢ {exp.city}
-                    </p>
-
-                    <div className="p-2.5 rounded-lg bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]">
-                      <span className="text-xs uppercase text-[#A7A7AD] block">Standard Deliverable:</span>
-                      {exp.deliverables}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                    <span className="font-bold text-emerald-400">{exp.rate}</span>
-                    <button
-                      type="button"
-                      onClick={() => setBookingExpert(exp)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-bold uppercase bg-[#B8A7FF] text-[#050505] hover:scale-105 transition-transform"
-                    >
-                      <Calendar className="w-3 h-3" />
-                      Book Session
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ExpertsPanel
+            bookedExperts={ops.bookedExperts}
+            expertFilter={expertFilter}
+            onFilterChange={setExpertFilter}
+            onBook={setBookingExpert}
+          />
         )}
 
         {/* ============================================================ */}
         {/* TAB 4: HYBRID SAAS & INSTITUTIONAL PRICING STRUCTURE         */}
         {/* ============================================================ */}
         {activeTab === 'plans' && (
-          <div className="space-y-5 font-mono text-sm">
-            <div>
-              <h2 className="text-sm font-bold uppercase text-[#B8A7FF]">
-                VENTURE OPERATING SYSTEM TIERS & INSTITUTIONAL PORTAL
-              </h2>
-              <p className="text-sm text-[#A7A7AD]">
-                Hybrid subscription + outcome-based expert services built for individual founders and incubator cohorts.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-              {VENTURE_OS_PLANS.map(plan => {
-                const isSelected = ops.activePlan === plan.name;
-                return (
-                  <div
-                    key={plan.name}
-                    className={`p-5 rounded-2xl border flex flex-col justify-between space-y-4 ${
-                      plan.recommended
-                        ? 'bg-[#B8A7FF]/12 border-[#B8A7FF]'
-                        : 'bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border-white/10 dark:border-white/10 light:border-[#E6D9C4]'
-                    }`}
-                  >
-                    <div className="space-y-2">
-                      <span className="text-xs uppercase text-[#A7A7AD] block">{plan.targetUser}</span>
-                      <h3 className="text-base font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-                        {plan.name}
-                      </h3>
-                      <div className="text-sm font-bold text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15]">
-                        {plan.price}
-                      </div>
-                      <p className="text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#58724A] leading-relaxed">
-                        {plan.includes}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isPaying}
-                      onClick={() => handleSelectPlan(plan)}
-                      className={`w-full py-2 rounded-full text-xs font-bold uppercase transition-all ${
-                        isSelected
-                          ? 'bg-emerald-500 text-black'
-                          : 'bg-white/10 hover:bg-[#B8A7FF] hover:text-black text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]'
-                      }`}
-                    >
-                      {isSelected ? 'âœ“ Active Plan' : plan.price === 'â‚¹0 / mo' ? 'Use Free Tier' : 'Upgrade (Razorpay)'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <PlansPanel activePlan={activePlan} paidUntil={serverPlan?.paidUntil || null} isPaying={isPaying} onSelect={handleSelectPlan} />
         )}
 
-        {/* Expert Booking Modal */}
+        {checkoutPlan && (
+          <PlanCheckoutDialog
+            plan={checkoutPlan}
+            onPay={() => payForPlan(checkoutPlan)}
+            onClose={() => setCheckoutPlan(null)}
+            onDone={() => setCheckoutPlan(null)}
+          />
+        )}
+
         {bookingExpert && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 font-mono">
-            <div className="w-full max-w-md rounded-2xl bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/15 p-6 space-y-4">
-              <h3 className="text-base font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-                Book {bookingExpert.name}
-              </h3>
-              <p className="text-sm text-[#A7A7AD]">
-                {bookingExpert.role} â€¢ <strong>{bookingExpert.rate}</strong>
-              </p>
-              <textarea
-                rows={3}
-                value={bookingTopic}
-                onChange={e => setBookingTopic(e.target.value)}
-                placeholder={`What deliverable do you want help with? (Default: ${bookingExpert.deliverables})`}
-                className="w-full p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-white border border-white/15 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBookingExpert(null)}
-                  className="px-4 py-2 rounded-xl text-sm text-[#A7A7AD]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isPaying}
-                  onClick={handleConfirmBooking}
-                  className="px-5 py-2 rounded-xl text-sm font-bold uppercase bg-[#B8A7FF] text-[#050505] disabled:opacity-50"
-                >
-                  {isPaying ? 'Opening Razorpay...' : isRazorpayConfigured() ? `Book & Pay (${bookingExpert.rate})` : 'Confirm Booking Request'}
-                </button>
-              </div>
-            </div>
-          </div>
+          <ExpertBookingDialog
+            expert={bookingExpert}
+            topic={bookingTopic}
+            onTopicChange={setBookingTopic}
+            paying={isPaying}
+            paymentsEnabled={isRazorpayConfigured()}
+            onConfirm={handleConfirmBooking}
+            onCancel={() => setBookingExpert(null)}
+          />
         )}
 
         {/* Bottom Navigation */}
-        <div className="flex justify-between items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
           <span className="text-sm font-mono text-[#A7A7AD]">
             Venture Operating System Active
           </span>
 
           <button
             onClick={() => setStage('roadmap')}
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
           >
             VIEW 90-DAY BRIEF & PRINT DOSSIER
             <ArrowRight className="w-4 h-4" />

@@ -24,9 +24,8 @@ import {
   fetchUserNotifications,
   markNotificationReadSupabase,
   migrateLocalDataToSupabase,
-  uploadVentureArtifactToStorage,
   isSupabaseConfigured
-} from './supabaseClient';
+} from './dataService';
 import {
   isLiveSearchConfigured,
   getActiveSearchProvider,
@@ -53,8 +52,7 @@ export {
   saveNotificationToSupabase,
   fetchUserNotifications,
   markNotificationReadSupabase,
-  migrateLocalDataToSupabase,
-  uploadVentureArtifactToStorage
+  migrateLocalDataToSupabase
 };
 
 export async function submitVentureInput(
@@ -81,6 +79,7 @@ export async function submitVentureInput(
 
   // Non-blocking Knowledge Graph sync to Neo4j AuraDB
   syncVentureKnowledgeGraph({
+    ventureId: (ventureState as any).id,
     ventureName: ventureState.startupDetails.name || 'Untitled Venture',
     industry: ventureState.startupDetails.industry || 'General',
     location: ventureState.startupDetails.location || 'Global',
@@ -104,7 +103,8 @@ export async function refineVentureField(
     if (ventureId && recalibrated.refinementHistory.length > 0) {
       await saveRefinementToSupabase(ventureId, recalibrated.refinementHistory[0], userId);
     }
-    await saveVentureToSupabase(recalibrated, userId);
+    const savedId = await saveVentureToSupabase(recalibrated, userId);
+    if (savedId) (recalibrated as any).id = savedId;
   } catch (err) {
     console.warn('Supabase refinement logging notice:', err);
   }

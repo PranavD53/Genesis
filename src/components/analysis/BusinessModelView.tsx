@@ -47,7 +47,7 @@ export const BusinessModelView: React.FC = () => {
   const sustainability = bm.sustainableGrowth;
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Stage Header */}
         <div className="space-y-3">
@@ -75,7 +75,7 @@ export const BusinessModelView: React.FC = () => {
             </span>
           </div>
           <p className="text-sm font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] leading-relaxed">
-            â€œ{derived.monetizationFlow || bm.summary}â€
+            “{derived.monetizationFlow || bm.summary}”
           </p>
         </GlassPanel>
 
@@ -97,7 +97,7 @@ export const BusinessModelView: React.FC = () => {
               >
                 <div className="flex items-center justify-between text-xs font-mono opacity-80">
                   <span>STEP {item.step}</span>
-                  {idx < 4 && <span>â†’</span>}
+                  {idx < 4 && <span>→</span>}
                 </div>
                 <div>
                   <span className="text-xs font-mono font-bold tracking-widest block">{item.title}</span>
@@ -146,7 +146,7 @@ export const BusinessModelView: React.FC = () => {
                 <Megaphone className="w-4 h-4" />
                 MARKETING & ADVERTISEMENT EXECUTION PLAN
               </h3>
-              <span className="text-xs text-[#A7A7AD]">Hook: â€œ{marketing.primaryHook}â€</span>
+              <span className="text-xs text-[#A7A7AD]">Hook: “{marketing.primaryHook}”</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
@@ -164,7 +164,7 @@ export const BusinessModelView: React.FC = () => {
                     </span>
                   </div>
                   <div className="text-xs text-[#A7A7AD]">
-                    Format: {ch.format} â€¢ Est. CAC: <strong className="text-emerald-400">{ch.estimatedCac}</strong>
+                    Format: {ch.format} • Est. CAC: <strong className="text-emerald-400">{ch.estimatedCac}</strong>
                   </div>
                   <p className="text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#58724A] leading-relaxed">
                     {ch.tactic}
@@ -256,14 +256,14 @@ export const BusinessModelView: React.FC = () => {
         </div>
 
         {/* BOTTOM STAGE NAVIGATION */}
-        <div className="flex justify-between items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
           <span className="text-sm font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
             Stage 4 of 7 Complete
           </span>
 
           <button
             onClick={() => setStage('financial')}
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
           >
             CONTINUE TO BUDGET, LOANS & PROFIT
             <ArrowRight className="w-4 h-4" />

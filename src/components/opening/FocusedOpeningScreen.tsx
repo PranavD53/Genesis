@@ -21,7 +21,7 @@ export const FocusedOpeningScreen: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B] space-y-16 lg:space-y-20 pt-24 pb-16 px-4 sm:px-12 overflow-x-hidden transition-colors duration-300">
+    <div className="w-full min-h-screen bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B] space-y-16 lg:space-y-20 pt-28 sm:pt-32 pb-16 px-4 sm:px-12 overflow-x-hidden transition-colors duration-300">
       
       {/* ============================================================ */}
       {/* 1. HERO SECTION (24-40px Element Spacing, 60-90px Section)   */}
@@ -33,7 +33,7 @@ export const FocusedOpeningScreen: React.FC = () => {
           
           {/* Hero Badge */}
           <Reveal delay={0} direction="up">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-mono tracking-widest uppercase bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] shadow-md hover:scale-105 transition-transform cursor-pointer">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-mono tracking-widest uppercase bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] shadow-md hover:scale-105 transition-transform cursor-pointer">
               <span className="w-2 h-2 rounded-full bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#FACC15] animate-pulse" />
               AI-POWERED VENTURE INTELLIGENCE
             </div>
@@ -96,7 +96,7 @@ export const FocusedOpeningScreen: React.FC = () => {
       <section id="workflow" className="scroll-mt-28 max-w-6xl mx-auto space-y-6 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4] pt-12 lg:pt-16 text-left">
         <Reveal delay={0} direction="up">
           <div className="max-w-2xl space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
+            <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
               EVOLUTIONARY PATHWAY
             </span>
             <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">
@@ -129,7 +129,7 @@ export const FocusedOpeningScreen: React.FC = () => {
                   <span className="text-xs font-mono font-medium tracking-wider text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">
                     {step.label}
                   </span>
-                  <span className="text-[10px] text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#304B32]">
+                  <span className="text-xs text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#304B32]">
                     {step.desc}
                   </span>
                 </div>
@@ -145,7 +145,7 @@ export const FocusedOpeningScreen: React.FC = () => {
       <section id="capabilities" className="scroll-mt-28 max-w-6xl mx-auto space-y-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4] pt-12 lg:pt-16 text-left">
         <Reveal delay={0} direction="up">
           <div className="max-w-2xl space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
+            <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
               CORE CAPABILITIES
             </span>
             <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">
@@ -165,7 +165,7 @@ export const FocusedOpeningScreen: React.FC = () => {
           ].map((item, idx) => (
             <Reveal key={idx} delay={(idx % 2) * 100} direction="up">
               <div className="space-y-1 pb-4 border-b border-white/5 dark:border-white/5 light:border-[#E6D9C4] group transition-transform hover:-translate-y-0.5">
-                <span className="text-[10px] font-mono tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] block font-bold">
+                <span className="text-xs font-mono tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D] block font-bold">
                   {item.num} / {item.title}
                 </span>
                 <h3 className="text-base font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">
@@ -186,7 +186,7 @@ export const FocusedOpeningScreen: React.FC = () => {
       <section id="architecture" className="scroll-mt-28 max-w-6xl mx-auto space-y-6 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4] pt-12 lg:pt-16">
         <Reveal delay={0} direction="up">
           <div className="text-center max-w-xl mx-auto space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
+            <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
               SYSTEM DESIGN
             </span>
             <h2 className="text-3xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">
@@ -206,7 +206,7 @@ export const FocusedOpeningScreen: React.FC = () => {
       <section id="contrast" className="scroll-mt-28 max-w-5xl mx-auto space-y-6 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4] pt-12 lg:pt-16 text-left">
         <Reveal delay={0} direction="up">
           <div className="space-y-1">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
+            <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]">
               PARADIGM SHIFT
             </span>
             <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#1C3B2B]">

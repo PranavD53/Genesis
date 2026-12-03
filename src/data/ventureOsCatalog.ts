@@ -147,6 +147,15 @@ export const VETTED_EXPERTS_DIRECTORY: VettedExpert[] = [
   }
 ];
 
+/**
+ * The amount actually charged for a catalog price string: its first number in rupees
+ * ("₹999 – ₹1,999 / mo" -> 999). Shared by the server (which prices orders) and the checkout dialog.
+ */
+export function chargeAmountInr(price: string): number {
+  const m = String(price || '').match(/\d[\d,]*/);
+  return m ? Number(m[0].replace(/,/g, '')) : 0;
+}
+
 export const VENTURE_OS_PLANS = [
   {
     name: 'Free / Explorer',

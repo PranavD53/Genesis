@@ -1,7 +1,10 @@
 /**
- * Razorpay Test & Production Checkout Service
- * Uses server endpoint /api/razorpay/create-order + Razorpay Checkout.js
+ * Razorpay Checkout.
+ * The server prices the item (/api/razorpay/create-order) and a payment only counts as "paid"
+ * once the server has verified Razorpay's signature (/api/razorpay/verify).
  */
+import { apiFetch } from './http';
+import { getServerStatus } from './serverStatus';
 
 declare global {
   interface Window {
@@ -9,11 +12,8 @@ declare global {
   }
 }
 
-const PUBLIC_RZP_KEY =
-  import.meta.env.VITE_RAZORPAY_KEY_ID || import.meta.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
-
 export function isRazorpayConfigured(): boolean {
-  return Boolean(PUBLIC_RZP_KEY && PUBLIC_RZP_KEY.startsWith('rzp_'));
+  return Boolean(getServerStatus()?.payments);
 }
 
 function loadRazorpayScript(): Promise<boolean> {
@@ -39,58 +39,54 @@ function loadRazorpayScript(): Promise<boolean> {
 }
 
 export async function initiateRazorpayPayment(options: {
-  amountInInr: number;
-  title: string;
+  kind: 'plan' | 'expert';
+  itemId: string;
   description: string;
   prefillEmail?: string;
   prefillName?: string;
+  ventureId?: string | null;
+  topic?: string;
 }): Promise<{ status: 'paid' | 'cancelled' | 'error'; paymentId?: string; message?: string }> {
   const sdkLoaded = await loadRazorpayScript();
   if (!sdkLoaded || !window.Razorpay) {
     return { status: 'error', message: 'Razorpay Checkout SDK could not load.' };
   }
 
-  let orderData: { orderId?: string; amount?: number; currency?: string; keyId?: string } = {};
+  let order: { orderId: string; amount: number; currency: string; keyId: string; label: string };
   try {
-    const orderRes = await fetch('/api/razorpay/create-order', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        amountInInr: options.amountInInr,
-        currency: 'INR',
-        notes: { item: options.title }
-      })
+    order = await apiFetch('/api/razorpay/create-order', {
+      body: { kind: options.kind, itemId: options.itemId, ventureId: options.ventureId, topic: options.topic }
     });
-    if (orderRes.ok) {
-      orderData = await orderRes.json();
-    }
-  } catch (e) {
-    console.warn('Order API fallback notice:', e);
-  }
-
-  const key = orderData.keyId || PUBLIC_RZP_KEY;
-  if (!key) {
-    return { status: 'error', message: 'Razorpay Key ID is missing.' };
+  } catch (err: any) {
+    return { status: 'error', message: err?.message || 'Could not create a Razorpay order.' };
   }
 
   return new Promise(resolve => {
     const rzp = new window.Razorpay({
-      key,
-      amount: orderData.amount || Math.round(options.amountInInr * 100),
-      currency: orderData.currency || 'INR',
+      key: order.keyId,
+      amount: order.amount,
+      currency: order.currency,
       name: 'Genesis Venture OS',
-      description: options.description,
-      ...(orderData.orderId ? { order_id: orderData.orderId } : {}),
+      description: options.description || order.label,
+      order_id: order.orderId,
       prefill: {
         name: options.prefillName || 'Founder',
         email: options.prefillEmail || ''
       },
       theme: { color: '#B8A7FF' },
-      handler: (response: any) => {
-        resolve({
-          status: 'paid',
-          paymentId: response?.razorpay_payment_id || `pay_${Date.now()}`
-        });
+      handler: async (response: any) => {
+        try {
+          const verified = await apiFetch<{ verified: boolean; paymentId: string }>('/api/razorpay/verify', {
+            body: {
+              orderId: response?.razorpay_order_id || order.orderId,
+              paymentId: response?.razorpay_payment_id,
+              signature: response?.razorpay_signature
+            }
+          });
+          resolve({ status: 'paid', paymentId: verified.paymentId });
+        } catch (err: any) {
+          resolve({ status: 'error', message: err?.message || 'Payment could not be verified.' });
+        }
       },
       modal: {
         ondismiss: () => resolve({ status: 'cancelled' })

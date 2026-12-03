@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   VentureState,
   VentureEvolutionStage,
@@ -24,8 +24,10 @@ import {
   markNotificationReadSupabase,
   migrateLocalDataToSupabase
 } from '../services/api';
-import { StoredNotification } from '../services/supabaseClient';
+import { StoredNotification } from '../services/dataService';
 import { useAuth } from './AuthContext';
+import { toast } from '../services/toast';
+import { track } from '../services/metrics';
 
 interface VentureContextType {
   venture: VentureState;
@@ -37,6 +39,8 @@ interface VentureContextType {
   isProcessing: boolean;
   isExtracting: boolean;
   isScanningSignals: boolean;
+  /** True once this user's saved ventures have been fetched from the server (or that failed). */
+  venturesSynced: boolean;
   intakeMessages: IntakeChatMessage[];
   intakeReadiness: {
     score: number;
@@ -53,7 +57,13 @@ interface VentureContextType {
   updateTargetCustomers: (customers: Partial<TargetCustomerDetails>) => void;
   sendIntakePrompt: (userPrompt: string) => Promise<IntakeTurnResponse>;
   submitInitialFlow: () => Promise<void>;
+  /** Abandons the venture build in progress and returns to the intake chat. */
+  cancelGeneration: () => void;
   refineContext: (fieldName: string, newValue: string) => Promise<void>;
+  /** Earlier versions of the active venture, most recent first (kept for this session). */
+  versionHistory: Array<{ label: string; savedAt: string }>;
+  /** Restores the version at `index` in versionHistory (0 = undo the last change). */
+  restoreVersion: (index?: number) => void;
   refreshLiveSignals: (watchedTopics?: string[]) => Promise<VentureSignal[]>;
   acknowledgeSignal: (signalId: string) => void;
   markNotificationRead: (notificationId?: string) => void;
@@ -78,6 +88,11 @@ function getBusinessId(v: VentureState): string {
   return (v as any).id || v.startupDetails.name || 'default';
 }
 
+function mergeSignals(existing: VentureSignal[] = [], fresh: VentureSignal[] = []): VentureSignal[] {
+  const seen = new Set(existing.map(s => (s.headline || '').toLowerCase()));
+  return [...fresh.filter(s => !seen.has((s.headline || '').toLowerCase())), ...existing];
+}
+
 function saveLocalBusinesses(userId: string, list: VentureState[]): void {
   try {
     localStorage.setItem(`genesis_user_businesses_${userId}`, JSON.stringify(list));
@@ -97,6 +112,35 @@ function loadLocalBusinesses(userId: string): VentureState[] {
   }
 }
 
+// ---- Intake drafts: the idea chat is saved as you go, so a refresh or closed tab doesn't lose it.
+interface IntakeDraft {
+  messages: IntakeChatMessage[];
+  startupDetails: StartupDetails;
+  problem: ProblemDetails;
+  solution: SolutionDetails;
+  targetCustomers: TargetCustomerDetails;
+  readiness: { score: number; isReady: boolean; capturedHighlights: string[]; missingSummary: string[] };
+  savedAt: string;
+}
+const draftKey = (userId?: string) => `genesis_intake_draft_${userId || 'anon'}`;
+
+function readDraft(userId?: string): IntakeDraft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(userId)) || 'null');
+    return d && Array.isArray(d.messages) && d.messages.length > 1 ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft(userId?: string): void {
+  try {
+    localStorage.removeItem(draftKey(userId));
+  } catch {
+    // ignore
+  }
+}
+
 const VentureContext = createContext<VentureContextType | undefined>(undefined);
 
 export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -108,6 +152,12 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
   const [isScanningSignals, setIsScanningSignals] = useState<boolean>(false);
+  const [venturesSynced, setVenturesSynced] = useState<boolean>(false);
+  const generationRef = useRef(0);
+  const scanFailedRef = useRef(false);
+  // Snapshots taken before each AI refinement, per venture, newest first.
+  const [history, setHistory] = useState<Record<string, Array<{ label: string; savedAt: string; venture: VentureState }>>>({});
+
 
   const [intakeMessages, setIntakeMessages] = useState<IntakeChatMessage[]>([INITIAL_INTAKE_MESSAGE]);
   const [intakeReadiness, setIntakeReadiness] = useState<{
@@ -122,8 +172,51 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
     missingSummary: ['Core Idea', 'Location', 'Budget', 'Target Customer']
   });
 
+  // Save the intake chat while it's in progress.
+  useEffect(() => {
+    if (venture.currentStage !== 'input-1' || intakeMessages.length <= 1) return;
+    const timer = setTimeout(() => {
+      const draft: IntakeDraft = {
+        messages: intakeMessages,
+        startupDetails: venture.startupDetails,
+        problem: venture.problem,
+        solution: venture.solution,
+        targetCustomers: venture.targetCustomers,
+        readiness: intakeReadiness,
+        savedAt: new Date().toISOString()
+      };
+      try {
+        localStorage.setItem(draftKey(user?.id), JSON.stringify(draft));
+      } catch {
+        // ignore quota errors
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [intakeMessages, intakeReadiness, venture.currentStage, venture.startupDetails, venture.problem, venture.solution, venture.targetCustomers, user?.id]);
+
+  // Opening a fresh intake: offer the unfinished one back.
+  useEffect(() => {
+    if (venture.currentStage !== 'input-1' || intakeMessages.length > 1) return;
+    const draft = readDraft(user?.id);
+    if (!draft) return;
+    setIntakeMessages(draft.messages);
+    setIntakeReadiness(draft.readiness);
+    setVenture(prev => ({
+      ...prev,
+      startupDetails: draft.startupDetails,
+      problem: draft.problem,
+      solution: draft.solution,
+      targetCustomers: draft.targetCustomers
+    }));
+    toast.info('Picked up where you left off with your idea.', {
+      action: { label: 'Start fresh', onClick: () => startFreshRef.current() }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [venture.currentStage, user?.id]);
+
   // Load distinct per-user businesses & notifications when authenticated user changes
   useEffect(() => {
+    setVenturesSynced(false);
     if (!user?.id) {
       setBusinesses([]);
       setActiveBusinessId(null);
@@ -142,28 +235,83 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setActiveBusinessId(getBusinessId(latest));
     }
 
-    // Migrate any offline local records to Supabase Storage, then sync strictly owned ventures
+    let cancelled = false;
+    // Upload browser-only ventures first (this rewrites their ids), then merge with the cloud copy.
     migrateLocalDataToSupabase(userId)
+      .catch(() => false)
       .then(() => fetchUserVentures(userId))
       .then(remoteList => {
-      if (remoteList.length > 0) {
+        if (cancelled || remoteList.length === 0) return;
+        const latestLocal = loadLocalBusinesses(userId);
         const mergedMap = new Map<string, VentureState>();
         remoteList.forEach(item => mergedMap.set(getBusinessId(item), item));
-        localList.forEach(item => {
+        latestLocal.forEach(item => {
           const bid = getBusinessId(item);
           if (!mergedMap.has(bid)) mergedMap.set(bid, item);
         });
         const merged = Array.from(mergedMap.values());
         setBusinesses(merged);
         saveLocalBusinesses(userId, merged);
-      }
-    });
+      })
+      .finally(() => {
+        if (!cancelled) setVenturesSynced(true);
+      });
 
     // Load per-user notifications
     fetchUserNotifications(userId).then(items => {
-      setNotifications(items);
+      if (!cancelled) setNotifications(items);
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
+
+  // ---- Cloud persistence: every change to a constructed venture is saved (debounced, serialised per venture).
+  const businessesRef = useRef<VentureState[]>(businesses);
+  useEffect(() => {
+    businessesRef.current = businesses;
+  }, [businesses]);
+  const saveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const saveChains = useRef(new Map<string, Promise<void>>());
+
+  const adoptVentureId = (oldId: string, newId: string, userId: string) => {
+    const rename = (b: VentureState) => (getBusinessId(b) === oldId ? ({ ...b, id: newId } as VentureState) : b);
+    setVenture(prev => rename(prev));
+    setActiveBusinessId(prev => (prev === oldId ? newId : prev));
+    setBusinesses(prev => {
+      const next = prev.map(rename);
+      saveLocalBusinesses(userId, next);
+      return next;
+    });
+  };
+
+  const schedulePersist = (businessId: string) => {
+    const userId = user?.id;
+    if (!userId) return;
+    const timers = saveTimers.current;
+    const existingTimer = timers.get(businessId);
+    if (existingTimer) clearTimeout(existingTimer);
+    timers.set(
+      businessId,
+      setTimeout(() => {
+        timers.delete(businessId);
+        const previous = saveChains.current.get(businessId) || Promise.resolve();
+        const run = previous.then(async () => {
+          const latest = businessesRef.current.find(b => getBusinessId(b) === businessId);
+          if (!latest) return;
+          const savedId = await saveVentureToSupabase(latest, userId);
+          if (savedId && savedId !== (latest as any).id) adoptVentureId(businessId, savedId, userId);
+        });
+        saveChains.current.set(businessId, run.catch(() => {}));
+      }, 1200)
+    );
+  };
+
+  useEffect(() => {
+    const timers = saveTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
 
   // Keep businesses array & user storage in sync whenever active constructed venture updates
   const syncActiveVentureUpdate = (nextVenture: VentureState) => {
@@ -182,6 +330,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
       saveLocalBusinesses(user.id, updatedList);
       return updatedList;
     });
+    schedulePersist(bid);
   };
 
   const setStage = (stage: VentureEvolutionStage) => {
@@ -194,9 +343,23 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setActiveBusinessId(businessId);
     setVenture({
       ...found,
-      currentStage: found.currentStage === 'opening' || found.currentStage === 'input-1' ? targetStage : targetStage
+      currentStage: targetStage
     });
   };
+
+  const startFresh = () => {
+    clearDraft(user?.id);
+    setIntakeMessages([INITIAL_INTAKE_MESSAGE]);
+    setIntakeReadiness({
+      score: 0,
+      isReady: false,
+      capturedHighlights: [],
+      missingSummary: ['Core Idea', 'Location', 'Budget', 'Target Customer']
+    });
+    setVenture(prev => ({ ...emptyVentureState, currentStage: prev.currentStage }));
+  };
+  const startFreshRef = useRef(startFresh);
+  startFreshRef.current = startFresh;
 
   const createNewBusiness = () => {
     setActiveBusinessId(null);
@@ -339,26 +502,22 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const { signals: freshSignals } = await scanLiveSignalsWithAI(target, watchedTopics);
 
-      setVenture(prev => {
-        const existingHeadlines = new Set((prev.signals || []).map(s => s.headline.toLowerCase()));
-        const uniqueNew = freshSignals.filter(
-          s => !existingHeadlines.has(s.headline.toLowerCase())
-        );
-        const merged = {
-          ...prev,
-          signals: [...uniqueNew, ...(prev.signals || [])]
-        };
-        if (user?.id && merged.businessDNA?.isConstructed) {
-          saveVentureToSupabase(merged, user.id).catch(() => {});
-          const bid = getBusinessId(merged);
-          setBusinesses(curr => {
-            const next = curr.map(b => (getBusinessId(b) === bid ? merged : b));
-            saveLocalBusinesses(user.id, next);
-            return next;
-          });
-        }
-        return merged;
-      });
+      const bid = getBusinessId(target);
+      // Only touch the venture that was scanned, even if the user switched business meanwhile.
+      setVenture(prev =>
+        getBusinessId(prev) === bid ? { ...prev, signals: mergeSignals(prev.signals, freshSignals) } : prev
+      );
+      if (user?.id && target.businessDNA?.isConstructed) {
+        const userId = user.id;
+        setBusinesses(curr => {
+          const next = curr.map(b =>
+            getBusinessId(b) === bid ? { ...b, signals: mergeSignals(b.signals, freshSignals) } : b
+          );
+          saveLocalBusinesses(userId, next);
+          return next;
+        });
+        schedulePersist(bid);
+      }
 
       await pushSignalsToNotifications(target, freshSignals);
       return freshSignals;
@@ -368,6 +527,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const submitInitialFlow = async () => {
+    const generation = ++generationRef.current;
     setIsProcessing(true);
     setVenture(prev => ({ ...prev, currentStage: 'trans-dna' }));
     try {
@@ -380,8 +540,11 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         user?.id
       );
+      if (generation !== generationRef.current) return; // cancelled meanwhile
 
       const finalized: VentureState = { ...updatedVenture, currentStage: 'dna' };
+      clearDraft(user?.id);
+      track('venture_built', { props: { signedIn: Boolean(user?.id) } });
       syncActiveVentureUpdate(finalized);
 
       // Immediately scan today's live news for harmful business risks & populate notification bell
@@ -390,32 +553,84 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
         finalized
       ).catch(() => {});
     } catch (err) {
+      if (generation !== generationRef.current) return;
       console.error('Failed to build Venture Operating System:', err);
+      track('venture_build_failed');
       setVenture(prev => ({ ...prev, currentStage: 'input-1' }));
+      toast.error(
+        `We couldn't build your venture${err instanceof Error && err.message ? `: ${err.message}` : ''}. Your answers are kept, so you can try again.`,
+        { action: { label: 'Retry', onClick: () => submitInitialFlowRef.current() } }
+      );
     } finally {
-      setIsProcessing(false);
+      if (generation === generationRef.current) setIsProcessing(false);
     }
+  };
+  const submitInitialFlowRef = useRef(submitInitialFlow);
+  submitInitialFlowRef.current = submitInitialFlow;
+
+  const cancelGeneration = () => {
+    generationRef.current += 1;
+    setIsProcessing(false);
+    setVenture(prev => (prev.currentStage === 'trans-dna' ? { ...prev, currentStage: 'input-1' } : prev));
+    toast.info('Build cancelled. Your answers are still here.');
   };
 
   const refineContext = async (fieldName: string, newValue: string) => {
     setIsProcessing(true);
+    const before = venture;
     try {
       const updated = await refineVentureField(venture, fieldName, newValue, user?.id);
+      const bid = getBusinessId(before);
+      setHistory(prev => ({
+        ...prev,
+        [bid]: [{ label: `Before changing ${fieldName}`, savedAt: new Date().toISOString(), venture: before }, ...(prev[bid] || [])].slice(0, 10)
+      }));
       syncActiveVentureUpdate(updated);
+      toast.success(`${fieldName} updated and the analysis re-run.`, {
+        action: { label: 'Undo', onClick: () => restoreVersionRef.current(0) },
+        durationMs: 10000
+      });
     } catch (err) {
       console.error('Failed to refine field:', err);
+      toast.error(`That change couldn't be applied${err instanceof Error && err.message ? `: ${err.message}` : ''}. Please try again.`);
     } finally {
       setIsProcessing(false);
     }
   };
 
+  const activeHistory = history[getBusinessId(venture)] || [];
+
+  const restoreVersion = (index = 0) => {
+    const bid = getBusinessId(venture);
+    const list = history[bid] || [];
+    const target = list[index];
+    if (!target) return;
+    // Keep the ids the venture has now (it may have been given its cloud id since the snapshot).
+    const restored = {
+      ...target.venture,
+      id: (venture as any).id,
+      organizationId: (venture as any).organizationId,
+      currentStage: venture.currentStage
+    } as VentureState;
+    setHistory(prev => ({ ...prev, [bid]: list.slice(index + 1) }));
+    syncActiveVentureUpdate(restored);
+    toast.info(index === 0 ? 'Change undone.' : 'Earlier version restored.');
+  };
+  const restoreVersionRef = useRef(restoreVersion);
+  restoreVersionRef.current = restoreVersion;
+
   const acknowledgeSignal = (signalId: string) => {
-    const nextVenture = {
+    const signal = (venture.signals || []).find(s => s.id === signalId);
+    if (!signal) return;
+    syncActiveVentureUpdate({
       ...venture,
       signals: venture.signals.map(s => (s.id === signalId ? { ...s, acknowledged: true } : s))
-    };
-    syncActiveVentureUpdate(nextVenture);
-    markNotificationRead(signalId);
+    });
+    // Stored notifications have their own ids, so match the signal by headline.
+    setNotifications(prev => prev.map(n => (n.headline === signal.headline ? { ...n, isRead: true } : n)));
+    if (user?.id) {
+      markNotificationReadSupabase(user.id, undefined, signal.headline).catch(() => {});
+    }
   };
 
   const markNotificationRead = (notificationId?: string) => {
@@ -547,6 +762,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isProcessing,
         isExtracting,
         isScanningSignals,
+        venturesSynced,
         intakeMessages,
         intakeReadiness,
         setStage,
@@ -558,8 +774,25 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateTargetCustomers,
         sendIntakePrompt,
         submitInitialFlow,
+        cancelGeneration,
         refineContext,
-        refreshLiveSignals: topics => refreshLiveSignals(topics),
+        versionHistory: activeHistory.map(({ label, savedAt }) => ({ label, savedAt })),
+        restoreVersion,
+        refreshLiveSignals: topics =>
+          refreshLiveSignals(topics).then(
+            signals => {
+              scanFailedRef.current = false;
+              return signals;
+            },
+            err => {
+              // Report once per outage, not on every background poll.
+              if (!scanFailedRef.current) {
+                toast.error(`Live signal scan failed${err instanceof Error && err.message ? `: ${err.message}` : ''}. Showing your last results.`);
+              }
+              scanFailedRef.current = true;
+              return [] as VentureSignal[];
+            }
+          ),
         acknowledgeSignal,
         markNotificationRead,
         toggleResourceAccount,

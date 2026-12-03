@@ -28,12 +28,6 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   private handleReset = () => {
-    // Clear any potential corrupt state and reload smoothly
-    try {
-      localStorage.removeItem('genesis_venture_state');
-    } catch {
-      // ignore
-    }
     window.location.href = window.location.origin;
   };
 

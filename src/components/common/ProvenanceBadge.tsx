@@ -27,7 +27,7 @@ export const ProvenanceBadge: React.FC<ProvenanceBadgeProps> = ({
     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-mono bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#304B32]">
       <ShieldCheck className="w-3.5 h-3.5 text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#65A30D]" />
       <span className="font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">{source}</span>
-      <span className="text-[#74747B]">â€¢</span>
+      <span className="text-[#74747B]">•</span>
       <span className="flex items-center gap-1 text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A]">
         <Clock className="w-3 h-3" />
         {timestamp}

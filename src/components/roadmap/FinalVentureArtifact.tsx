@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { useVenture } from '../../context/VentureContext';
 import { GlassPanel } from '../ui/GlassPanel';
-import { Printer, SlidersHorizontal, ArrowRight, CheckCircle2, Circle } from 'lucide-react';
+import { Printer, SlidersHorizontal, ArrowRight, CheckCircle2, Circle, FileDown, Link2 } from 'lucide-react';
+import { ventureToMarkdown, downloadTextFile, ventureFileName } from '../../services/exportVenture';
+import { isUuid } from '../../services/dataService';
+import { useAuth } from '../../context/AuthContext';
+import { track } from '../../services/metrics';
+import { toast } from '../../services/toast';
+import { ShareVentureDialog } from './ShareVentureDialog';
+import { ventureDisplayName } from '../../services/ventureName';
 
 export const FinalVentureArtifact: React.FC = () => {
   const { venture, refineContext, setStage, toggleWeeklyMilestone } = useVenture();
@@ -9,6 +16,21 @@ export const FinalVentureArtifact: React.FC = () => {
   const [showRefinementModal, setShowRefinementModal] = useState(false);
   const [refineField, setRefineField] = useState('Target Customers');
   const [refineVal, setRefineVal] = useState('');
+  const [showShare, setShowShare] = useState(false);
+  const { user } = useAuth();
+  const cloudId = user && isUuid((venture as any).id) ? ((venture as any).id as string) : null;
+
+  const exportMarkdown = () => {
+    downloadTextFile(ventureFileName(venture, 'md'), ventureToMarkdown(venture));
+    track('export_markdown');
+    toast.success('Markdown brief downloaded.');
+  };
+
+  const exportPdf = () => {
+    track('export_pdf');
+    // The browser's print dialog has "Save as PDF"; print styles hide the app chrome.
+    window.print();
+  };
 
   const isDefaultDemo = venture.isDemoMode;
 
@@ -25,7 +47,7 @@ export const FinalVentureArtifact: React.FC = () => {
       num: '02',
       title: 'PILOT',
       action: isDefaultDemo
-        ? 'Prove â‚¹25,000 monthly food savings per venue'
+        ? 'Prove ₹25,000 monthly food savings per venue'
         : `Demonstrate quantifiable ROI: ${venture.solution.valueProposition || 'measured efficiency gains'}`,
       timeline: 'Month 4-6'
     },
@@ -56,7 +78,7 @@ export const FinalVentureArtifact: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-20 px-6 print:pt-4 print:pb-4 print:min-h-0 print:px-0 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-20 px-4 sm:px-6 print:pt-4 print:pb-4 print:min-h-0 print:px-0 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
       <div className="w-full max-w-6xl mx-auto space-y-12 print:space-y-6 text-left">
         
         {/* PRINT ONLY: Executive Document Header */}
@@ -67,10 +89,10 @@ export const FinalVentureArtifact: React.FC = () => {
                 GENESIS VENTURE INTELLIGENCE BRIEF
               </div>
               <h1 className="text-2xl font-bold text-gray-900 mt-1">
-                {venture.startupDetails.name || 'Executive Venture Strategy'}
+                {ventureDisplayName(venture.startupDetails, 'Executive Venture Strategy')}
               </h1>
               <div className="text-sm text-gray-600 mt-0.5">
-                Sector: {venture.startupDetails.industry || 'B2B SaaS / Technology'} â€¢ Stage: {venture.startupDetails.stage || 'Concept'}
+                Sector: {venture.startupDetails.industry || 'B2B SaaS / Technology'} • Stage: {venture.startupDetails.stage || 'Concept'}
               </div>
             </div>
             <div className="text-right text-sm text-gray-500">
@@ -91,7 +113,7 @@ export const FinalVentureArtifact: React.FC = () => {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3 print:hidden">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 print:hidden">
             <button
               onClick={() => setShowRefinementModal(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-mono font-medium bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]"
@@ -101,11 +123,30 @@ export const FinalVentureArtifact: React.FC = () => {
             </button>
 
             <button
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-mono font-medium uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+              type="button"
+              onClick={exportMarkdown}
+              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-mono font-medium bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]"
             >
-              <Printer className="w-3.5 h-3.5" />
-              Print / Export Artifact
+              <FileDown className="w-3.5 h-3.5 text-[#B8A7FF] light:text-[#D6AA35]" aria-hidden="true" />
+              Markdown
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowShare(true)}
+              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-mono font-medium bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]"
+            >
+              <Link2 className="w-3.5 h-3.5 text-[#B8A7FF] light:text-[#D6AA35]" aria-hidden="true" />
+              Share link
+            </button>
+
+            <button
+              type="button"
+              onClick={exportPdf}
+              className="min-h-[40px] inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-mono font-medium uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            >
+              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+              Print / Save PDF
             </button>
           </div>
         </div>
@@ -120,7 +161,7 @@ export const FinalVentureArtifact: React.FC = () => {
               {venture.startupDetails.idea || venture.solution.proposedSolution}
             </p>
             <p className="text-sm text-[#A7A7AD]">
-              Scope: {venture.startupDetails.scope || 'Regional Pilot to Scale'} â€¢ Horizon: {venture.startupDetails.duration || venture.financialProfile?.durationHorizon || '18 Months'}
+              Scope: {venture.startupDetails.scope || 'Regional Pilot to Scale'} • Horizon: {venture.startupDetails.duration || venture.financialProfile?.durationHorizon || '18 Months'}
             </p>
           </div>
 
@@ -129,7 +170,7 @@ export const FinalVentureArtifact: React.FC = () => {
               BUDGET, FINANCE & PROFIT
             </span>
             <p className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] font-medium leading-snug">
-              Budget: {venture.financialProfile?.capitalRequired || venture.startupDetails.initialBudget || 'Calculated'} â€¢ Net Profit: {venture.financialProfile?.profitProjection?.monthlyNetProfit || 'Positive at Scale'}
+              Budget: {venture.financialProfile?.capitalRequired || venture.startupDetails.initialBudget || 'Calculated'} • Net Profit: {venture.financialProfile?.profitProjection?.monthlyNetProfit || 'Positive at Scale'}
             </p>
             <p className="text-sm text-[#A7A7AD]">
               Primary Finance: {venture.financialProfile?.fundingOptions?.[0]?.providers || 'Loans / Grants / Seed Equity'}
@@ -197,7 +238,7 @@ export const FinalVentureArtifact: React.FC = () => {
                   <div className="space-y-1 flex-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-bold text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15]">
-                        {item.week} â€¢ {item.phase}
+                        {item.week} • {item.phase}
                       </span>
                       <span className="text-[#A7A7AD]">Target: {item.outcome}</span>
                     </div>
@@ -214,7 +255,7 @@ export const FinalVentureArtifact: React.FC = () => {
         {venture.longTermSequence && venture.longTermSequence.length > 0 && (
           <div className="space-y-4 font-mono">
             <span className="text-xs uppercase tracking-widest text-[#A7A7AD] block">
-              8-STAGE PRACTICAL LONG-TERM SEQUENCE (VALIDATE â†’ SCALE CAREFULLY)
+              8-STAGE PRACTICAL LONG-TERM SEQUENCE (VALIDATE → SCALE CAREFULLY)
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
               {venture.longTermSequence.map(seq => (
@@ -272,7 +313,7 @@ export const FinalVentureArtifact: React.FC = () => {
 
             <button
               onClick={() => setStage('opening')}
-              className="inline-flex items-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+              className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
             >
               RETURN TO LANDING PAGE
             </button>
@@ -331,6 +372,13 @@ export const FinalVentureArtifact: React.FC = () => {
         )}
 
       </div>
+      {showShare && (
+        <ShareVentureDialog
+          ventureId={cloudId}
+          ventureName={ventureDisplayName(venture.startupDetails)}
+          onClose={() => setShowShare(false)}
+        />
+      )}
     </div>
   );
 };

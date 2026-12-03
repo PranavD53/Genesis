@@ -24,7 +24,7 @@ export const RiskOpportunityRadar: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Stage Header */}
         <div className="space-y-3">
@@ -51,7 +51,7 @@ export const RiskOpportunityRadar: React.FC = () => {
               DECISION RATIONALE
             </span>
             <p className="text-sm sm:text-sm font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] leading-relaxed">
-              â€œ{derived.verdictRationale}â€
+              “{derived.verdictRationale}”
             </p>
           </GlassPanel>
 
@@ -150,12 +150,12 @@ export const RiskOpportunityRadar: React.FC = () => {
         </div>
 
         {/* BOTTOM NAVIGATION */}
-        <div className="flex justify-between items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
           <span className="text-sm font-mono text-[#A7A7AD]">11-Dimension Risk Audit Complete</span>
 
           <button
             onClick={() => setStage('resources')}
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
           >
             CONTINUE TO RESOURCES, ACCOUNTS & LAUNCH KIT
             <ArrowRight className="w-4 h-4" />

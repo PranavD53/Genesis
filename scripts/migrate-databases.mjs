@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import dns from 'node:dns/promises';
-import { execSync } from 'node:child_process';
+import { execSync, execFileSync } from 'node:child_process';
 
 function loadEnvFile(envPath) {
   const env = { ...process.env };
@@ -21,8 +21,8 @@ function loadEnvFile(envPath) {
     const eq = trimmed.indexOf('=');
     if (eq > 0) {
       const k = trimmed.slice(0, eq).trim();
-      const v = trimmed.slice(eq + 1).trim();
-      env[k] = v;
+      const v = trimmed.slice(eq + 1).trim().replace(/^(['"])(.*)\\1$/, '$2');
+      if (!(k in process.env)) env[k] = v;
     }
   }
   return env;
@@ -39,8 +39,8 @@ async function checkHostDns(hostname) {
 }
 
 async function migrateSupabase(env, migrationsDir) {
-  const supabaseUrl = (env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
-  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || env.VITE_SUPABASE_ANON_KEY || '';
+  const supabaseUrl = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY || '';
   const databaseUrl = env.DATABASE_URL || env.SUPABASE_DB_URL || '';
   const accessToken = env.SUPABASE_ACCESS_TOKEN || '';
 
@@ -99,7 +99,7 @@ async function migrateSupabase(env, migrationsDir) {
       execSync('psql --version', { stdio: 'ignore' });
       for (const file of sqlFiles) {
         const filePath = path.join(migrationsDir, file);
-        execSync(`psql "${databaseUrl}" -v ON_ERROR_STOP=1 -f "${filePath}"`, { stdio: 'pipe' });
+        execFileSync('psql', [databaseUrl, '-v', 'ON_ERROR_STOP=1', '-f', filePath], { stdio: 'pipe' });
         report.details.push(`Applied SQL migration via psql: ${file}`);
       }
     } catch (err) {
@@ -151,14 +151,19 @@ async function migrateSupabase(env, migrationsDir) {
       'cofounder_messages',
       'notifications',
       'bookings',
-      'payments'
+      'payments',
+      'auth_otps',
+      'payment_orders',
+      'rate_limit_buckets',
+      'venture_shares',
+      'client_events'
     ];
     const missing = [];
     for (const tbl of requiredTables) {
       const r = await fetch(`${supabaseUrl}/rest/v1/${tbl}?limit=1`, {
         headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` }
       });
-      if (r.status === 404 || r.status === 400) {
+      if (r.status === 404 || r.status === 400 || r.status === 401 || r.status === 403) {
         missing.push(tbl);
       }
     }
@@ -176,17 +181,18 @@ async function migrateSupabase(env, migrationsDir) {
 
 async function migrateNeo4j(env, cypherPath) {
   const uri = env.NEO4J_URI || '';
-  const user = env.NEO4J_USER || '';
+  const user = env.NEO4J_USERNAME || env.NEO4J_USER || '';
+  const database = env.NEO4J_DATABASE || 'neo4j';
   const password = env.NEO4J_PASSWORD || '';
   const report = { database: 'Neo4j AuraDB Graph', status: 'pending', details: [] };
 
   if (!uri || !user || !password) {
     report.status = 'skipped';
-    report.details.push('Missing NEO4J_URI, NEO4J_USER, or NEO4J_PASSWORD in .env');
+    report.details.push('Missing NEO4J_URI, NEO4J_USERNAME, or NEO4J_PASSWORD in .env');
     return report;
   }
 
-  const httpBase = uri.replace('neo4j+s://', 'https://').replace('bolt+s://', 'https://');
+  const httpBase = uri.replace(/^(neo4j|bolt)(\+s|\+ssc)?:\/\//, 'https://').replace(/\/$/, '');
   let host = '';
   try {
     host = new URL(httpBase).hostname;
@@ -208,7 +214,7 @@ async function migrateNeo4j(env, cypherPath) {
   const auth = Buffer.from(`${user}:${password}`).toString('base64');
 
   for (const statement of statements) {
-    const res = await fetch(`${httpBase}/db/neo4j/query/v2`, {
+    const res = await fetch(`${httpBase}/db/${encodeURIComponent(database)}/query/v2`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useVenture } from '../../context/VentureContext';
 import { GlassPanel } from '../ui/GlassPanel';
+import { ventureDisplayName } from '../../services/ventureName';
 import { ArrowRight, Edit3, Compass, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const BusinessDNAOrbit: React.FC = () => {
@@ -26,16 +27,23 @@ export const BusinessDNAOrbit: React.FC = () => {
   };
 
   const valSprint = venture.validationSprint;
+  // Two AI sentences that don't always end in a full stop.
+  const interpretation = [derived.problemInsight, derived.customerInsight]
+    .map(s => String(s || '').trim())
+    .filter(Boolean)
+    .map(s => (/[.!?]$/.test(s) ? s : `${s}.`))
+    .join(' ');
+  const name = ventureDisplayName(venture.startupDetails, 'Venture');
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
       <div className="w-full max-w-6xl mx-auto space-y-10">
         
         {/* Stage Header */}
         <div className="space-y-3 text-left">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35]">
-              BLUEPRINT & VALIDATION SPRINT â€¢ IDEA TO OPERATING BUSINESS IN 90 DAYS
+              BLUEPRINT & VALIDATION SPRINT • IDEA TO OPERATING BUSINESS IN 90 DAYS
             </span>
             <span className="px-2 py-0.5 rounded text-xs font-mono uppercase bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
               {venture.startupDetails.stage || 'Concept Stage'}
@@ -47,32 +55,34 @@ export const BusinessDNAOrbit: React.FC = () => {
         </div>
 
         {/* GENESIS SYNTHESIS INTERPRETATION PANEL */}
-        <GlassPanel padding="medium" className="border-[#B8A7FF]/30 dark:border-[#B8A7FF]/30 light:border-[#D6AA35]/30">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35]">
-              GENESIS INTERPRETATION
-            </span>
-            <span className="text-xs font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
-              SYNTHESIZED FROM USER INPUT
-            </span>
-          </div>
-          <p className="text-sm font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] leading-relaxed">
-            â€œ{derived.problemInsight} {derived.customerInsight}â€
-          </p>
-        </GlassPanel>
+        {interpretation && (
+          <GlassPanel padding="medium" className="border-[#B8A7FF]/30 dark:border-[#B8A7FF]/30 light:border-[#D6AA35]/30">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35]">
+                GENESIS INTERPRETATION
+              </span>
+              <span className="text-xs font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
+                SYNTHESIZED FROM USER INPUT
+              </span>
+            </div>
+            <p className="text-sm font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] leading-relaxed">
+              “{interpretation}”
+            </p>
+          </GlassPanel>
+        )}
 
         {/* MAIN DNA ORBIT & DETAIL GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           
           {/* Orbital Graph */}
-          <div className="lg:col-span-7 relative flex items-center justify-center min-h-[380px] bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE]/80 rounded-2xl border border-white/10 dark:border-white/10 light:border-[#E6D9C4] p-6 overflow-hidden">
+          <div className="lg:col-span-7 relative overflow-hidden flex items-center justify-center min-h-[380px] bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE]/80 rounded-2xl border border-white/10 dark:border-white/10 light:border-[#E6D9C4] p-6 overflow-hidden">
             <div className="absolute w-[320px] h-[320px] rounded-full border border-white/10 dark:border-white/10 light:border-[#304B32]/10 animate-spin-slow" />
             <div className="absolute w-[220px] h-[220px] rounded-full border border-[#B8A7FF]/20 dark:border-[#B8A7FF]/20 light:border-[#D6AA35]/30" />
 
             {/* Central Venture Node */}
-            <div className="relative z-10 w-24 h-24 rounded-full bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border-2 border-[#B8A7FF] dark:border-[#B8A7FF] light:border-[#D6AA35] shadow-2xl shadow-[#B8A7FF]/30 flex flex-col items-center justify-center text-center p-2">
-              <span className="text-sm font-mono font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] truncate max-w-[80px]">
-                {venture.startupDetails.name || 'Venture'}
+            <div className="relative z-10 w-28 h-28 rounded-full bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border-2 border-[#B8A7FF] dark:border-[#B8A7FF] light:border-[#D6AA35] shadow-2xl shadow-[#B8A7FF]/30 flex flex-col items-center justify-center text-center p-2">
+              <span title={name} className="text-xs font-mono font-medium leading-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] line-clamp-2 break-words max-w-[92px]">
+                {name}
               </span>
               <span className="text-xs font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] uppercase">
                 {venture.startupDetails.location || 'Global'}
@@ -207,7 +217,7 @@ export const BusinessDNAOrbit: React.FC = () => {
               <span className="text-xs uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] font-bold">
                 VALIDATION SPRINT TOOLKIT (VALIDATE DEMAND BEFORE HEAVY SPENDING)
               </span>
-              <span className="text-xs text-[#A7A7AD]">20â€“50 User Discovery Interviews</span>
+              <span className="text-xs text-[#A7A7AD]">20–50 User Discovery Interviews</span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-sm">
@@ -252,14 +262,14 @@ export const BusinessDNAOrbit: React.FC = () => {
         )}
 
         {/* BOTTOM STAGE NAVIGATION */}
-        <div className="flex justify-between items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
           <span className="text-sm font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
             Blueprint & Validation Sprint Ready
           </span>
 
           <button
             onClick={() => setStage('market')}
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
           >
             CONTINUE TO MARKET & LAUNCH LOCATIONS
             <ArrowRight className="w-4 h-4" />

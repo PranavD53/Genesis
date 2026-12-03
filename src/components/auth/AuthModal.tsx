@@ -1,20 +1,42 @@
 import React, { useState, useEffect } from 'react';
+import { useDialog } from '../../hooks/useDialog';
 import { useAuth } from '../../context/AuthContext';
-import {
-  X,
-  Mail,
-  Lock,
-  User,
-  Phone,
-  Globe,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  RefreshCw,
-  ShieldCheck,
-  Check,
-  KeyRound
-} from 'lucide-react';
+import { X, Mail, Lock, User, Phone, Globe, CheckCircle2, AlertCircle, ShieldCheck, KeyRound } from 'lucide-react';
+import { TextField } from '../ui/TextField';
+import { PrimaryButton } from '../ui/PrimaryButton';
+import { PasswordChecklist, checkPassword } from './PasswordChecklist';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NAME_RE = /^[a-zA-Z\s.'-]{2,50}$/;
+
+/** "← Back" on the left, "Resend" (or its countdown) on the right. */
+const BackAndResend: React.FC<{
+  onBack: () => void;
+  backLabel: string;
+  canResend: boolean;
+  countdown: number;
+  onResend: () => void;
+  resendLabel: string;
+  disabled: boolean;
+}> = ({ onBack, backLabel, canResend, countdown, onResend, resendLabel, disabled }) => (
+  <div className="flex items-center justify-between text-xs pt-2 text-[#A7A7AD]">
+    <button type="button" onClick={onBack} className="underline hover:text-[#F5F5F5] transition-colors py-2">
+      {backLabel}
+    </button>
+    {canResend ? (
+      <button
+        type="button"
+        onClick={onResend}
+        disabled={disabled}
+        className="text-[#B8A7FF] light:text-[#D6AA35] font-bold hover:underline py-2"
+      >
+        {resendLabel}
+      </button>
+    ) : (
+      <span aria-live="off">Resend in {countdown}s</span>
+    )}
+  </div>
+);
 
 export const AuthModal: React.FC = () => {
   const {
@@ -25,10 +47,14 @@ export const AuthModal: React.FC = () => {
     sendEmailOtp,
     verifyEmailOtp,
     signUpWithPassword,
-    signInWithPassword
+    signInWithPassword,
+    requestPasswordReset,
+    resetPassword
   } = useAuth();
 
-  // Registration & Sign-In Form State
+  // Password reset: null = normal sign-in/register, 'email' = ask for email, 'code' = code + new password
+  const [resetStep, setResetStep] = useState<null | 'email' | 'code'>(null);
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -36,36 +62,31 @@ export const AuthModal: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // OTP Verification State (Mandatory after both Register and Email+Password Sign-In)
+  // Email code step (after register, and after password sign-in on an untrusted device)
   const [otpCode, setOtpCode] = useState('');
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [otpPurpose, setOtpPurpose] = useState<'register' | 'signin'>('signin');
+  const [trustDevice, setTrustDevice] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const [canResend, setCanResend] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Validation Flags
-  const isNameValid = fullName.trim().length >= 2 && /^[a-zA-Z\s.'-]{2,50}$/.test(fullName.trim());
-  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const hasMinLength = password.length >= 8;
-  const hasUpper = /[A-Z]/.test(password);
-  const hasLower = /[a-z]/.test(password);
-  const hasNumber = /\d/.test(password);
-  const hasSpecial = /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password);
-  const isPasswordStrong = hasMinLength && hasUpper && hasLower && hasNumber && hasSpecial;
+  const isNameValid = fullName.trim().length >= 2 && NAME_RE.test(fullName.trim());
+  const isEmailValid = EMAIL_RE.test(email.trim());
+  const isPasswordStrong = checkPassword(password).isStrong;
   const isPasswordMatching = password.length > 0 && password === confirmPassword;
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    if (isOtpSent && countdown > 0) {
+    if ((isOtpSent || resetStep === 'code') && countdown > 0) {
       timer = setTimeout(() => setCountdown(prev => prev - 1), 1000);
     } else if (countdown === 0) {
       setCanResend(true);
     }
     return () => clearTimeout(timer);
-  }, [isOtpSent, countdown]);
+  }, [isOtpSent, resetStep, countdown]);
 
   useEffect(() => {
     if (isAuthModalOpen) {
@@ -75,116 +96,102 @@ export const AuthModal: React.FC = () => {
       setOtpCode('');
       setCountdown(60);
       setCanResend(false);
+      setResetStep(null);
     }
   }, [isAuthModalOpen, authMode]);
 
+  const dialogRef = useDialog<HTMLDivElement>(isAuthModalOpen, closeAuthModal);
+
   if (!isAuthModalOpen) return null;
 
-  // Step 1 (Register): Validate new founder -> verify non-duplicate -> dispatch Brevo OTP
+  const clearMessages = () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  };
+
+  const enterCodeStep = (purpose: 'register' | 'signin', message: string) => {
+    setOtpPurpose(purpose);
+    setIsOtpSent(true);
+    setCountdown(60);
+    setCanResend(false);
+    setSuccessMessage(message);
+  };
+
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    if (!isNameValid) {
-      setErrorMessage('Please enter a valid full name (letters only, minimum 2 characters).');
-      return;
-    }
-    if (!isEmailValid) {
-      setErrorMessage('Please enter a valid email address (e.g. founder@domain.com).');
-      return;
-    }
-    if (!isPasswordStrong) {
-      setErrorMessage('Password must meet all strength criteria before continuing.');
-      return;
-    }
-    if (!isPasswordMatching) {
-      setErrorMessage('Passwords do not match. Please verify both password fields.');
-      return;
-    }
+    clearMessages();
+    if (!isNameValid) return setErrorMessage('Please enter a valid full name (letters only, minimum 2 characters).');
+    if (!isEmailValid) return setErrorMessage('Please enter a valid email address (e.g. founder@domain.com).');
+    if (!isPasswordStrong) return setErrorMessage('Password must meet all strength criteria before continuing.');
+    if (!isPasswordMatching) return setErrorMessage('Passwords do not match. Please verify both password fields.');
 
     setLoading(true);
-    const { error, requiresOtp } = await signUpWithPassword(
-      email.trim(),
-      password,
-      fullName.trim(),
-      phone.trim(),
-      country.trim()
-    );
+    const { error, requiresOtp } = await signUpWithPassword(email.trim(), password, fullName.trim(), phone.trim(), country.trim());
     setLoading(false);
-
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-
+    if (error) return setErrorMessage(error);
     if (requiresOtp) {
-      setOtpPurpose('register');
-      setIsOtpSent(true);
-      setCountdown(60);
-      setCanResend(false);
-      setSuccessMessage(
-        `A 6-digit Brevo confirmation OTP has been sent to ${email.trim()}. Enter it below to activate your account.`
-      );
+      enterCodeStep('register', `A 6-digit confirmation code has been sent to ${email.trim()}. Enter it below to activate your account.`);
     }
   };
 
-  // Step 1 (Sign In): Email & Password ONLY -> validate -> dispatch Brevo OTP reconfirmation
   const handlePasswordSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    if (!isEmailValid) {
-      setErrorMessage('Please enter a valid email address.');
-      return;
-    }
-    if (!password || password.length < 6) {
-      setErrorMessage('Please enter your account password.');
-      return;
-    }
+    clearMessages();
+    if (!isEmailValid) return setErrorMessage('Please enter a valid email address.');
+    if (!password || password.length < 6) return setErrorMessage('Please enter your account password.');
 
     setLoading(true);
+    // On a trusted device this signs straight in and closes the dialog.
     const { error, requiresOtp } = await signInWithPassword(email.trim(), password);
     setLoading(false);
-
-    if (error) {
-      setErrorMessage(error);
-      return;
-    }
-
+    if (error) return setErrorMessage(error);
     if (requiresOtp) {
-      setOtpPurpose('signin');
-      setIsOtpSent(true);
-      setCountdown(60);
-      setCanResend(false);
-      setSuccessMessage(
-        `Credentials verified. A 6-digit Brevo OTP reconfirmation code has been sent to ${email.trim()}.`
-      );
+      enterCodeStep('signin', `Password verified. A 6-digit code has been sent to ${email.trim()}.`);
     }
   };
 
-  // Step 2 (Both Register & Sign-In): Verify 6-digit Brevo OTP
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-
-    if (otpCode.trim().length < 6) {
-      setErrorMessage('Please enter the 6-digit OTP code from your email.');
-      return;
-    }
-
+    if (otpCode.trim().length < 6) return setErrorMessage('Please enter the 6-digit code from your email.');
     setLoading(true);
-    const { error } = await verifyEmailOtp(
-      email.trim(),
-      otpCode.trim(),
-      otpPurpose === 'register' ? 'signup' : 'email'
-    );
+    const { error } = await verifyEmailOtp(email.trim(), otpCode.trim(), otpPurpose === 'register' ? 'signup' : 'email', trustDevice);
     setLoading(false);
+    if (error) setErrorMessage(error);
+  };
 
-    if (error) {
-      setErrorMessage(error);
-    }
+  const resetFields = () => {
+    clearMessages();
+    setPassword('');
+    setConfirmPassword('');
+    setOtpCode('');
+  };
+
+  const handleRequestReset = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    clearMessages();
+    if (!isEmailValid) return setErrorMessage('Please enter a valid email address.');
+    setLoading(true);
+    const { error } = await requestPasswordReset(email.trim());
+    setLoading(false);
+    if (error) return setErrorMessage(error);
+    setResetStep('code');
+    setCountdown(60);
+    setCanResend(false);
+    setIsOtpSent(false);
+    setSuccessMessage(`If an account exists for ${email.trim()}, a 6-digit reset code is on its way.`);
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    if (otpCode.trim().length < 6) return setErrorMessage('Please enter the 6-digit code from your email.');
+    if (!isPasswordStrong) return setErrorMessage('Password must meet all strength criteria before continuing.');
+    if (!isPasswordMatching) return setErrorMessage('Passwords do not match.');
+    setLoading(true);
+    const { error } = await resetPassword(email.trim(), otpCode.trim(), password);
+    setLoading(false);
+    if (error) setErrorMessage(error);
   };
 
   const handleResendOtp = async () => {
@@ -192,375 +199,350 @@ export const AuthModal: React.FC = () => {
     setLoading(true);
     const { error } = await sendEmailOtp(email.trim(), fullName.trim() || 'Founder');
     setLoading(false);
-
-    if (error) {
-      setErrorMessage(error);
-    } else {
-      setCountdown(60);
-      setCanResend(false);
-      setSuccessMessage(`A fresh 6-digit Brevo OTP was sent to ${email.trim()}.`);
-    }
+    if (error) return setErrorMessage(error);
+    setCountdown(60);
+    setCanResend(false);
+    setSuccessMessage(`A fresh 6-digit code was sent to ${email.trim()}.`);
   };
 
+  const codeField = (label: string) => (
+    <TextField
+      label={label}
+      icon={KeyRound}
+      variant="code"
+      type="text"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      maxLength={6}
+      required
+      value={otpCode}
+      onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
+      placeholder="000000"
+    />
+  );
+
+  const eyebrow = resetStep
+    ? 'PASSWORD RESET'
+    : isOtpSent
+    ? 'EMAIL CONFIRMATION'
+    : authMode === 'register'
+    ? 'NEW FOUNDER REGISTRATION'
+    : 'FOUNDER SIGN IN';
+  const title = resetStep
+    ? 'Reset your password'
+    : isOtpSent
+    ? 'Check your email'
+    : authMode === 'register'
+    ? 'Create encrypted account'
+    : 'Sign in with password';
+  const subtitle =
+    resetStep === 'email'
+      ? "Enter your account email and we'll send a 6-digit reset code."
+      : resetStep === 'code'
+      ? `Enter the code sent to ${email} and choose a new password.`
+      : isOtpSent
+      ? `Enter the 6-digit code sent to ${email}.`
+      : authMode === 'register'
+      ? 'New founders confirm their email with a 6-digit code. Personal fields are AES-256-GCM encrypted.'
+      : 'Sign in with your email and password, then confirm with a code sent to your email.';
+
+  const tabClass = (active: boolean) =>
+    `min-h-[44px] py-2.5 text-sm font-medium rounded-lg transition-all ${
+      active
+        ? 'bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] font-bold shadow-sm'
+        : 'text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]'
+    }`;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050505]/85 dark:bg-[#050505]/85 light:bg-[#F7F1E5]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/15 dark:border-white/15 light:border-[#E6D9C4] shadow-2xl p-6 sm:p-8 font-mono text-left space-y-5">
+    <div
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-[#050505]/85 light:bg-[#F7F1E5]/85 backdrop-blur-md animate-in fade-in duration-200"
+      onMouseDown={e => {
+        if (e.target === e.currentTarget) closeAuthModal();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+        aria-describedby="auth-modal-subtitle"
+        tabIndex={-1}
+        className="relative w-full sm:max-w-md h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto overscroll-contain sm:rounded-3xl bg-[#0B0B0D] light:bg-[#FFF9EE] sm:border border-white/15 light:border-[#E6D9C4] shadow-2xl p-6 pt-[max(1.5rem,env(safe-area-inset-top))] sm:p-8 font-mono text-left space-y-5"
+      >
         <button
+          type="button"
           onClick={closeAuthModal}
-          className="absolute top-5 right-5 p-2 rounded-full text-[#A7A7AD] hover:text-[#F5F5F5] hover:bg-white/5 transition-colors"
-          title="Close"
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 p-3 sm:p-2 rounded-full text-[#A7A7AD] hover:text-[#F5F5F5] hover:bg-white/5 transition-colors"
+          aria-label="Close sign-in dialog"
         >
           <X className="w-4 h-4" />
         </button>
 
-        {/* Modal Header */}
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] font-bold">
-              {isOtpSent ? 'BREVO 2-STEP OTP CONFIRMATION' : authMode === 'register' ? 'NEW FOUNDER REGISTRATION' : 'FOUNDER SIGN IN'}
-            </span>
-          </div>
-          <h2 className="text-2xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-            {isOtpSent
-              ? 'Verify Email OTP'
-              : authMode === 'register'
-              ? 'Create encrypted account'
-              : 'Sign in with password'}
+        <div className="space-y-1.5 pr-10">
+          <span className="text-xs uppercase tracking-widest text-[#B8A7FF] light:text-[#D6AA35] font-bold">{eyebrow}</span>
+          <h2 id="auth-modal-title" className="text-2xl font-medium tracking-tight text-[#F5F5F5] light:text-[#304B32]">
+            {title}
           </h2>
-          <p className="text-sm text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A] leading-relaxed">
-            {isOtpSent
-              ? `Enter the 6-digit Brevo security code sent to ${email}.`
-              : authMode === 'register'
-              ? 'New founders verify via Brevo OTP. Personal fields are AES-256-GCM encrypted.'
-              : 'Existing users sign in with email & password, followed by Brevo OTP reconfirmation.'}
+          <p id="auth-modal-subtitle" className="text-sm text-[#A7A7AD] light:text-[#58724A] leading-relaxed">
+            {subtitle}
           </p>
         </div>
 
-        {/* Mode Switcher (Hidden during active OTP step to prevent accidental reset) */}
-        {!isOtpSent && (
-          <div className="grid grid-cols-2 p-1 rounded-xl bg-white/5 dark:bg-white/5 light:bg-[#F7F1E5] border border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
-            <button
-              type="button"
-              onClick={() => openAuthModal('signin')}
-              className={`py-2.5 text-sm font-medium rounded-lg transition-all ${
-                authMode === 'signin'
-                  ? 'bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] font-bold shadow-sm'
-                  : 'text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]'
-              }`}
-            >
+        {!isOtpSent && !resetStep && (
+          <div role="tablist" aria-label="Account" className="grid grid-cols-2 p-1 rounded-xl bg-white/5 light:bg-[#F7F1E5] border border-white/10 light:border-[#E6D9C4]">
+            <button type="button" role="tab" aria-selected={authMode === 'signin'} onClick={() => openAuthModal('signin')} className={tabClass(authMode === 'signin')}>
               Sign In
             </button>
-            <button
-              type="button"
-              onClick={() => openAuthModal('register')}
-              className={`py-2.5 text-sm font-medium rounded-lg transition-all ${
-                authMode === 'register'
-                  ? 'bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] font-bold shadow-sm'
-                  : 'text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]'
-              }`}
-            >
+            <button type="button" role="tab" aria-selected={authMode === 'register'} onClick={() => openAuthModal('register')} className={tabClass(authMode === 'register')}>
               Register
             </button>
           </div>
         )}
 
         {errorMessage && (
-          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400 leading-relaxed">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400 leading-relaxed">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {successMessage && (
-          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-sm text-emerald-400 leading-relaxed">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+          <div role="status" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-sm text-emerald-400 leading-relaxed">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{successMessage}</span>
           </div>
         )}
 
-        {/* STEP 2: BREVO 6-DIGIT OTP VERIFICATION (REQUIRED FOR BOTH REGISTER & SIGN IN) */}
-        {isOtpSent ? (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs uppercase tracking-wider text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block font-bold">
-                6-Digit Brevo OTP Code
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] absolute left-3.5 top-3.5" />
-                <input
-                  type="text"
-                  maxLength={6}
-                  required
-                  value={otpCode}
-                  onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="000000"
-                  className="w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-[#B8A7FF]/40 dark:border-[#B8A7FF]/40 light:border-[#D6AA35]/60 rounded-xl pl-10 pr-4 py-3 text-xl tracking-[0.4em] text-center font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:ring-2 focus:ring-[#B8A7FF]/30"
-                />
-              </div>
-              <p className="text-xs text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] text-center">
-                Sent via Brevo to {email}
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || otpCode.length < 6}
-              className="w-full py-3.5 rounded-full text-sm font-mono font-bold tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
-            >
-              {loading ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <>
-                  <span>{otpPurpose === 'register' ? 'CONFIRM & CREATE ACCOUNT' : 'RECONFIRM & SIGN IN'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-
-            <div className="flex items-center justify-between text-xs pt-2 text-[#A7A7AD]">
+        {resetStep === 'email' ? (
+          <form onSubmit={handleRequestReset} className="space-y-4">
+            <TextField
+              label="Account Email Address"
+              icon={Mail}
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="founder@domain.com"
+            />
+            <PrimaryButton loading={loading} disabled={!isEmailValid}>
+              SEND RESET CODE
+            </PrimaryButton>
+            <div className="text-xs pt-1 text-[#A7A7AD]">
               <button
                 type="button"
                 onClick={() => {
-                  setIsOtpSent(false);
-                  setOtpCode('');
-                  setSuccessMessage(null);
-                  setErrorMessage(null);
+                  resetFields();
+                  setResetStep(null);
                 }}
-                className="underline hover:text-[#F5F5F5] transition-colors"
+                className="underline hover:text-[#F5F5F5] transition-colors py-2"
               >
-                ← Back
+                ← Back to sign in
               </button>
-
-              {canResend ? (
-                <button
-                  type="button"
-                  onClick={handleResendOtp}
-                  disabled={loading}
-                  className="text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] font-bold hover:underline"
-                >
-                  Resend Brevo OTP
-                </button>
-              ) : (
-                <span>Resend in {countdown}s</span>
-              )}
             </div>
+          </form>
+        ) : resetStep === 'code' ? (
+          <form onSubmit={handleResetPassword} className="space-y-4">
+            {codeField('6-Digit Reset Code')}
+            <div>
+              <TextField
+                label="New Password"
+                icon={Lock}
+                type="password"
+                autoComplete="new-password"
+                required
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+              <PasswordChecklist password={password} />
+            </div>
+            <TextField
+              label="Confirm New Password"
+              icon={Lock}
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+              placeholder="••••••••"
+              invalid={confirmPassword.length > 0 && !isPasswordMatching}
+              error="Passwords don't match."
+            />
+            <PrimaryButton loading={loading} disabled={otpCode.length < 6 || !isPasswordStrong || !isPasswordMatching}>
+              SET NEW PASSWORD & SIGN IN
+            </PrimaryButton>
+            <BackAndResend
+              onBack={() => {
+                resetFields();
+                setResetStep(null);
+              }}
+              backLabel="← Back to sign in"
+              canResend={canResend}
+              countdown={countdown}
+              onResend={() => handleRequestReset()}
+              resendLabel="Resend code"
+              disabled={loading}
+            />
+          </form>
+        ) : isOtpSent ? (
+          <form onSubmit={handleVerifyOtp} className="space-y-4">
+            {codeField('6-Digit Email Code')}
+            <label className="flex items-start gap-3 p-3 rounded-xl bg-white/5 light:bg-[#F7F1E5] border border-white/10 light:border-[#E6D9C4] cursor-pointer text-sm text-[#D1D1D6] light:text-[#304B32]">
+              <input
+                type="checkbox"
+                checked={trustDevice}
+                onChange={e => setTrustDevice(e.target.checked)}
+                className="mt-0.5 w-5 h-5 shrink-0 accent-[#B8A7FF]"
+              />
+              <span>
+                Trust this device for 30 days
+                <span className="block text-xs text-[#A7A7AD] mt-0.5">
+                  You'll still need your password, but won't be asked for an email code here. Don't tick this on a shared computer.
+                </span>
+              </span>
+            </label>
+            <PrimaryButton loading={loading} disabled={otpCode.length < 6}>
+              {otpPurpose === 'register' ? 'CONFIRM & CREATE ACCOUNT' : 'CONFIRM & SIGN IN'}
+            </PrimaryButton>
+            <BackAndResend
+              onBack={() => {
+                setIsOtpSent(false);
+                setOtpCode('');
+                clearMessages();
+              }}
+              backLabel="← Back"
+              canResend={canResend}
+              countdown={countdown}
+              onResend={handleResendOtp}
+              resendLabel="Resend code"
+              disabled={loading}
+            />
           </form>
         ) : authMode === 'register' ? (
-          /* REGISTER FORM (Step 1) */
-          <form onSubmit={handleRegisterSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                Full Name *
-              </label>
-              <div className="relative">
-                <User className="w-4 h-4 text-[#74747B] absolute left-3.5 top-3.5" />
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={e => setFullName(e.target.value)}
-                  placeholder="Alex Rivera"
-                  className={`w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border ${
-                    fullName.length > 0 && !isNameValid ? 'border-red-500/60' : 'border-white/15 dark:border-white/15 light:border-[#E6D9C4]'
-                  } rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]`}
-                />
-              </div>
+          <form onSubmit={handleRegisterSubmit} className="space-y-4" noValidate>
+            <TextField
+              label="Full Name *"
+              icon={User}
+              type="text"
+              autoComplete="name"
+              required
+              value={fullName}
+              onChange={e => setFullName(e.target.value)}
+              placeholder="Alex Rivera"
+              invalid={fullName.length > 0 && !isNameValid}
+              error="Letters only, at least 2 characters."
+            />
+            <TextField
+              label="Email Address *"
+              icon={Mail}
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="founder@domain.com"
+              invalid={email.length > 0 && !isEmailValid}
+              error="Enter an email like founder@domain.com."
+            />
+            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
+              <TextField
+                label="Phone (Encrypted)"
+                icon={Phone}
+                compact
+                type="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                placeholder="+91 98..."
+              />
+              <TextField
+                label="Country (Encrypted)"
+                icon={Globe}
+                compact
+                type="text"
+                autoComplete="country-name"
+                value={country}
+                onChange={e => setCountry(e.target.value)}
+                placeholder="India / US"
+              />
             </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                Email Address *
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#74747B] absolute left-3.5 top-3.5" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="founder@domain.com"
-                  className={`w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border ${
-                    email.length > 0 && !isEmailValid ? 'border-red-500/60' : 'border-white/15 dark:border-white/15 light:border-[#E6D9C4]'
-                  } rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]`}
-                />
-              </div>
+            <div>
+              <TextField
+                label="Password *"
+                icon={Lock}
+                type="password"
+                autoComplete="new-password"
+                required
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+              <PasswordChecklist password={password} />
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                  Phone (Encrypted)
-                </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-[#74747B] absolute left-3 top-3" />
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={e => setPhone(e.target.value)}
-                    placeholder="+91 98..."
-                    className="w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/15 dark:border-white/15 light:border-[#E6D9C4] rounded-xl pl-9 pr-3 py-2 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                  Country (Encrypted)
-                </label>
-                <div className="relative">
-                  <Globe className="w-4 h-4 text-[#74747B] absolute left-3 top-3" />
-                  <input
-                    type="text"
-                    value={country}
-                    onChange={e => setCountry(e.target.value)}
-                    placeholder="India / US"
-                    className="w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/15 dark:border-white/15 light:border-[#E6D9C4] rounded-xl pl-9 pr-3 py-2 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                Password *
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#74747B] absolute left-3.5 top-3.5" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/15 dark:border-white/15 light:border-[#E6D9C4] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
-                />
-              </div>
-
-              {password.length > 0 && (
-                <div className="grid grid-cols-2 gap-1.5 p-3 rounded-xl bg-white/5 dark:bg-white/5 light:bg-[#F7F1E5] text-xs mt-1.5">
-                  <div className={`flex items-center gap-1.5 ${hasMinLength ? 'text-emerald-400' : 'text-[#A7A7AD]'}`}>
-                    {hasMinLength ? <Check className="w-3.5 h-3.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-[#74747B]" />}
-                    8+ characters
-                  </div>
-                  <div className={`flex items-center gap-1.5 ${hasUpper ? 'text-emerald-400' : 'text-[#A7A7AD]'}`}>
-                    {hasUpper ? <Check className="w-3.5 h-3.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-[#74747B]" />}
-                    1 Uppercase
-                  </div>
-                  <div className={`flex items-center gap-1.5 ${hasLower ? 'text-emerald-400' : 'text-[#A7A7AD]'}`}>
-                    {hasLower ? <Check className="w-3.5 h-3.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-[#74747B]" />}
-                    1 Lowercase
-                  </div>
-                  <div className={`flex items-center gap-1.5 ${hasNumber ? 'text-emerald-400' : 'text-[#A7A7AD]'}`}>
-                    {hasNumber ? <Check className="w-3.5 h-3.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-[#74747B]" />}
-                    1 Number
-                  </div>
-                  <div className={`flex items-center gap-1.5 col-span-2 ${hasSpecial ? 'text-emerald-400' : 'text-[#A7A7AD]'}`}>
-                    {hasSpecial ? <Check className="w-3.5 h-3.5" /> : <span className="w-1.5 h-1.5 rounded-full bg-[#74747B]" />}
-                    1 Special character (!@#$%)
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                Confirm Password *
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#74747B] absolute left-3.5 top-3.5" />
-                <input
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={e => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className={`w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border ${
-                    confirmPassword.length > 0 && !isPasswordMatching
-                      ? 'border-red-500/60'
-                      : 'border-white/15 dark:border-white/15 light:border-[#E6D9C4]'
-                  } rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]`}
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || !isNameValid || !isEmailValid || !isPasswordStrong || !isPasswordMatching}
-              className="w-full py-3.5 rounded-full text-sm font-mono font-bold tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
-            >
-              {loading ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <>
-                  <span>SEND BREVO VERIFICATION OTP</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <TextField
+              label="Confirm Password *"
+              icon={Lock}
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+              placeholder="••••••••"
+              invalid={confirmPassword.length > 0 && !isPasswordMatching}
+              error="Passwords don't match."
+            />
+            <PrimaryButton loading={loading} disabled={!isNameValid || !isEmailValid || !isPasswordStrong || !isPasswordMatching}>
+              SEND VERIFICATION CODE
+            </PrimaryButton>
           </form>
         ) : (
-          /* SIGN IN FORM (Step 1: Email & Password ONLY -> triggers Brevo OTP Reconfirmation) */
           <form onSubmit={handlePasswordSignIn} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                Registered Email Address
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#74747B] absolute left-3.5 top-3.5" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="founder@domain.com"
-                  className="w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/15 dark:border-white/15 light:border-[#E6D9C4] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
-                />
-              </div>
+            <TextField
+              label="Registered Email Address"
+              icon={Mail}
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="founder@domain.com"
+            />
+            <TextField
+              label="Password"
+              icon={Lock}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="••••••••"
+            />
+            <div className="text-right -mt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  resetFields();
+                  setResetStep('email');
+                }}
+                className="text-xs text-[#B8A7FF] light:text-[#D6AA35] hover:underline py-2"
+              >
+                Forgot password?
+              </button>
             </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs uppercase tracking-wider text-[#A7A7AD] block font-bold">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#74747B] absolute left-3.5 top-3.5" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full bg-[#050505] dark:bg-[#050505] light:bg-[#FFFFFF] border border-white/15 dark:border-white/15 light:border-[#E6D9C4] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
-                />
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[#B8A7FF]/10 border border-[#B8A7FF]/25 text-xs text-[#E8E2FF] dark:text-[#E8E2FF] light:text-[#304B32]">
-              After password check, a 6-digit OTP is emailed via Brevo to reconfirm sign-in.
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || !isEmailValid || password.length < 6}
-              className="w-full py-3.5 rounded-full text-sm font-mono font-bold tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
-            >
-              {loading ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <>
-                  <span>VERIFY PASSWORD & SEND OTP</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <PrimaryButton loading={loading} disabled={!isEmailValid || password.length < 6}>
+              SIGN IN
+            </PrimaryButton>
+            <p className="text-xs text-[#A7A7AD] light:text-[#58724A] text-center">
+              We'll email you a 6-digit code unless you've trusted this device.
+            </p>
           </form>
         )}
 
-        {/* Security Status Bar */}
-        <div className="pt-3 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4] flex items-center justify-between text-xs text-[#A7A7AD]">
+        <div className="pt-3 border-t border-white/10 light:border-[#E6D9C4] flex items-center justify-between text-xs text-[#A7A7AD]">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>AES-256-GCM Encrypted • Brevo OTP</span>
+            <ShieldCheck className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+            <span>AES-256-GCM encrypted · email-verified</span>
           </div>
           <span className="font-mono text-xs text-[#74747B]">Genesis Auth</span>
         </div>

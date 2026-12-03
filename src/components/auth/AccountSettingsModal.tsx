@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { useDialog } from '../../hooks/useDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useVenture } from '../../context/VentureContext';
 import {
   fetchDecryptedProfile,
   upsertEncryptedProfile,
   logAuditEvent
-} from '../../services/supabaseClient';
+} from '../../services/dataService';
 import {
   X,
   Mail,
@@ -28,7 +29,9 @@ export const AccountSettingsModal: React.FC = () => {
     isAccountSettingsOpen,
     closeAccountSettings,
     signOut,
-    deleteAccount
+    deleteAccount,
+    isDeviceTrusted,
+    forgetTrustedDevice
   } = useAuth();
   const { resetVenture, businesses } = useVenture();
 
@@ -50,6 +53,12 @@ export const AccountSettingsModal: React.FC = () => {
       setPersonalNotes(profile.personalNotes);
     });
   }, [isAccountSettingsOpen, user]);
+
+  const closeSettings = () => {
+    setConfirmDelete(false);
+    closeAccountSettings();
+  };
+  const dialogRef = useDialog<HTMLDivElement>(isAccountSettingsOpen && !!user, closeSettings);
 
   if (!isAccountSettingsOpen || !user) return null;
 
@@ -102,15 +111,25 @@ export const AccountSettingsModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#050505]/85 dark:bg-[#050505]/85 light:bg-[#F7F1E5]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-3xl bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/15 dark:border-white/15 light:border-[#E6D9C4] shadow-2xl p-6 sm:p-8 font-mono text-left space-y-5">
+    <div
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-[#050505]/85 dark:bg-[#050505]/85 light:bg-[#F7F1E5]/85 backdrop-blur-md animate-in fade-in duration-200"
+      onMouseDown={e => {
+        if (e.target === e.currentTarget) closeSettings();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Account settings"
+        tabIndex={-1}
+        className="relative w-full sm:max-w-lg h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto overscroll-contain sm:rounded-3xl bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] sm:border border-white/15 dark:border-white/15 light:border-[#E6D9C4] shadow-2xl p-6 sm:p-8 font-mono text-left space-y-5">
         <button
-          onClick={() => {
-            setConfirmDelete(false);
-            closeAccountSettings();
-          }}
+          type="button"
+          onClick={closeSettings}
           className="absolute top-5 right-5 p-2 rounded-full text-[#A7A7AD] hover:text-[#F5F5F5] hover:bg-white/5 transition-colors"
           title="Close"
+          aria-label="Close account settings"
         >
           <X className="w-4 h-4" />
         </button>
@@ -130,7 +149,7 @@ export const AccountSettingsModal: React.FC = () => {
         </div>
 
         {errorMessage && (
-          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400">
+          <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{errorMessage}</span>
           </div>
@@ -188,10 +207,11 @@ export const AccountSettingsModal: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-[#A7A7AD] block">Phone Number</label>
+              <label htmlFor="settings-field-1" className="text-xs text-[#A7A7AD] block">Phone Number</label>
               <div className="relative">
                 <Phone className="w-3.5 h-3.5 text-[#74747B] absolute left-3 top-3" />
                 <input
+                  id="settings-field-1"
                   type="text"
                   value={phone}
                   onChange={e => setPhone(e.target.value)}
@@ -202,10 +222,11 @@ export const AccountSettingsModal: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-[#A7A7AD] block">Country / Region</label>
+              <label htmlFor="settings-field-2" className="text-xs text-[#A7A7AD] block">Country / Region</label>
               <div className="relative">
                 <Globe className="w-3.5 h-3.5 text-[#74747B] absolute left-3 top-3" />
                 <input
+                  id="settings-field-2"
                   type="text"
                   value={country}
                   onChange={e => setCountry(e.target.value)}
@@ -217,8 +238,9 @@ export const AccountSettingsModal: React.FC = () => {
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs text-[#A7A7AD] block">Private Founder Notes / Tax ID Memo</label>
+            <label htmlFor="settings-field-3" className="text-xs text-[#A7A7AD] block">Private Founder Notes / Tax ID Memo</label>
             <input
+                  id="settings-field-3"
               type="text"
               value={personalNotes}
               onChange={e => setPersonalNotes(e.target.value)}
@@ -237,6 +259,21 @@ export const AccountSettingsModal: React.FC = () => {
             <span>ENCRYPT & SAVE PERSONAL VAULT</span>
           </button>
         </div>
+
+        {isDeviceTrusted && (
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white/5 light:bg-[#F7F1E5] border border-white/10 light:border-[#E6D9C4] text-sm">
+            <span className="text-[#D1D1D6] light:text-[#304B32]">
+              This device is trusted: sign-in skips the email code for up to 30 days.
+            </span>
+            <button
+              type="button"
+              onClick={forgetTrustedDevice}
+              className="shrink-0 px-3 py-2 rounded-full text-xs font-bold uppercase tracking-wider border border-white/15 light:border-[#E6D9C4] hover:bg-white/10"
+            >
+              Forget device
+            </button>
+          </div>
+        )}
 
         {/* Sign Out Action */}
         <button

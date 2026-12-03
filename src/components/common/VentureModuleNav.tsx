@@ -1,5 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useVenture } from '../../context/VentureContext';
+import { useAuth } from '../../context/AuthContext';
+import { VentureSaveStatus, subscribeVentureSaveStatus } from '../../services/dataService';
+import { useDialog } from '../../hooks/useDialog';
+import { ventureDisplayName } from '../../services/ventureName';
 import { VentureEvolutionStage } from '../../types/venture';
 import {
   Compass,
@@ -14,8 +18,124 @@ import {
   FileText,
   Zap,
   Briefcase,
-  Plus
+  Plus,
+  Cloud,
+  HardDrive,
+  AlertTriangle,
+  Loader2,
+  History
 } from 'lucide-react';
+
+/** Lists earlier versions of the venture (taken before each AI refinement) and restores one. */
+const VersionHistoryMenu: React.FC = () => {
+  const { versionHistory, restoreVersion } = useVenture();
+  const [open, setOpen] = useState(false);
+  const panelRef = useDialog<HTMLDivElement>(open, () => setOpen(false), { trapFocus: false });
+  if (versionHistory.length === 0) return null;
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border bg-white/5 text-[#D1D1D6] light:text-[#304B32] border-white/10 light:border-[#E6D9C4] hover:bg-white/10"
+      >
+        <History className="w-3.5 h-3.5" aria-hidden="true" />
+        History ({versionHistory.length})
+      </button>
+      {open && (
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-label="Version history"
+          tabIndex={-1}
+          className="absolute right-0 mt-2 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/15 light:border-[#E6D9C4] shadow-2xl p-2 font-mono"
+        >
+          <p className="px-2 py-1.5 text-xs text-[#A7A7AD]">Saved before each AI refinement, this session only.</p>
+          <ul>
+            {versionHistory.map((v, i) => (
+              <li key={v.savedAt + i} className="flex items-center justify-between gap-2 px-2 py-2 rounded-xl hover:bg-white/5">
+                <span className="text-xs text-[#F5F5F5] light:text-[#304B32]">
+                  {v.label}
+                  <span className="block text-[#74747B]">{new Date(v.savedAt).toLocaleTimeString()}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    restoreVersion(i);
+                    setOpen(false);
+                  }}
+                  className="shrink-0 px-2.5 py-1.5 rounded-full text-xs font-bold bg-[#B8A7FF] text-[#050505]"
+                >
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** Tells the founder where their venture is actually stored right now. */
+const SaveStatusBadge: React.FC = () => {
+  const { user, openAuthModal } = useAuth();
+  const [status, setStatus] = useState<VentureSaveStatus>('idle');
+  useEffect(() => subscribeVentureSaveStatus(setStatus), []);
+
+  const base = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border shrink-0';
+  if (!user) {
+    return (
+      <button
+        type="button"
+        onClick={() => openAuthModal('signin')}
+        className={`${base} bg-amber-500/10 text-amber-300 light:text-amber-700 border-amber-500/30 hover:bg-amber-500/20`}
+      >
+        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+        Not saved · Sign in to keep it
+      </button>
+    );
+  }
+  if (status === 'saving') {
+    return (
+      <span role="status" className={`${base} bg-white/5 text-[#A7A7AD] border-white/10`}>
+        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+        Saving…
+      </span>
+    );
+  }
+  if (status === 'local') {
+    return (
+      <span
+        role="status"
+        title="Cloud storage isn't reachable right now. Your venture is kept in this browser and will sync when it is."
+        className={`${base} bg-amber-500/10 text-amber-300 light:text-amber-700 border-amber-500/30`}
+      >
+        <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
+        Saved on this device only
+      </span>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <span role="status" className={`${base} bg-red-500/10 text-red-300 light:text-red-700 border-red-500/30`}>
+        <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+        Last save failed · will retry on your next change
+      </span>
+    );
+  }
+  if (status === 'cloud') {
+    return (
+      <span role="status" className={`${base} bg-emerald-500/10 text-emerald-300 light:text-emerald-700 border-emerald-500/30`}>
+        <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
+        Saved
+      </span>
+    );
+  }
+  return null;
+};
 
 const MODULES: Array<{
   stage: VentureEvolutionStage;
@@ -48,12 +168,20 @@ export const VentureModuleNav: React.FC = () => {
   const isOsStage =
     currentStage !== 'opening' && currentStage !== 'input-1' && currentStage !== 'trans-dna';
 
+  // On narrow screens the module row scrolls sideways: keep the current module in view.
+  const modulesRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = modulesRef.current;
+    const active = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && active) row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+  }, [currentStage]);
+
   if (!isOsStage) return null;
 
   const nudge = venture.derivedInsights?.nextHighestImpactAction;
 
   return (
-    <div className="w-full pt-24 pb-2 px-4 sm:px-6 print:hidden relative z-30">
+    <div className="w-full pt-28 pb-2 px-4 sm:px-6 print:hidden relative z-30">
       <div className="max-w-6xl mx-auto space-y-3">
         {/* Multi-Business Workspace Switcher Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-[#0B0B0D]/85 dark:bg-[#0B0B0D]/85 light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] font-mono">
@@ -71,23 +199,28 @@ export const VentureModuleNav: React.FC = () => {
                     key={bid}
                     type="button"
                     onClick={() => switchBusiness(bid, currentStage)}
-                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all border ${
+                    aria-pressed={isActive}
+                    title={ventureDisplayName(b.startupDetails)}
+                    className={`max-w-[16rem] truncate px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all border ${
                       isActive
                         ? 'bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] border-transparent'
                         : 'bg-white/5 text-[#D1D1D6] light:text-[#304B32] border-white/10 hover:border-[#B8A7FF]/40'
                     }`}
                   >
-                    {b.startupDetails.name || 'Untitled Venture'}
+                    {ventureDisplayName(b.startupDetails)}
                   </button>
                 );
               })
             ) : (
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#B8A7FF]/20 text-[#F5F5F5] light:text-[#304B32]">
-                {venture.startupDetails.name || 'Active Venture'}
+                {ventureDisplayName(venture.startupDetails, 'Active Venture')}
               </span>
             )}
           </div>
 
+          <div className="flex items-center gap-2 flex-wrap">
+          <VersionHistoryMenu />
+          <SaveStatusBadge />
           <button
             type="button"
             onClick={createNewBusiness}
@@ -96,6 +229,7 @@ export const VentureModuleNav: React.FC = () => {
             <Plus className="w-3.5 h-3.5" />
             <span>Start Another Business</span>
           </button>
+          </div>
         </div>
 
         {/* Progress-based Nudge Banner */}
@@ -124,7 +258,7 @@ export const VentureModuleNav: React.FC = () => {
         )}
 
         {/* Horizontal Scrollable OS Module Switcher */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
+        <nav ref={modulesRef} aria-label="Venture modules" className="relative flex lg:flex-wrap items-center gap-2 overflow-x-auto lg:overflow-visible scrollbar-none pb-1">
           {MODULES.map(mod => {
             const Icon = mod.icon;
             const active = currentStage === mod.stage;
@@ -133,18 +267,19 @@ export const VentureModuleNav: React.FC = () => {
                 key={mod.stage}
                 type="button"
                 onClick={() => setStage(mod.stage)}
+                aria-current={active ? 'page' : undefined}
                 className={`whitespace-nowrap inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-mono font-bold transition-all border ${
                   active
                     ? 'bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] border-transparent shadow-lg'
                     : 'bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#304B32] border-white/10 dark:border-white/10 light:border-[#E6D9C4] hover:border-[#B8A7FF]/40'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
                 {mod.label}
               </button>
             );
           })}
-        </div>
+        </nav>
       </div>
     </div>
   );

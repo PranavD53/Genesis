@@ -12,7 +12,7 @@ export const CompetitorMatrixView: React.FC = () => {
   const searchProvider = getActiveSearchProvider();
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
       <div className="w-full max-w-6xl mx-auto space-y-12 text-left">
         
         {/* Stage Header */}
@@ -47,7 +47,7 @@ export const CompetitorMatrixView: React.FC = () => {
             </span>
           </div>
           <p className="text-sm font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] leading-relaxed">
-            â€œ{derived.positioningGap}â€
+            “{derived.positioningGap}”
           </p>
         </GlassPanel>
 
@@ -195,14 +195,14 @@ export const CompetitorMatrixView: React.FC = () => {
         </div>
 
         {/* BOTTOM STAGE NAVIGATION */}
-        <div className="flex justify-between items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
           <span className="text-sm font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
             Stage 3 of 7 Complete
           </span>
 
           <button
             onClick={() => setStage('business')}
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
           >
             CONTINUE TO BUSINESS MODEL STREAM
             <ArrowRight className="w-4 h-4" />

@@ -13,17 +13,18 @@ import {
 import { initialMockVentureState } from '../data/mockVentureData';
 import { BASELINE_COMPANY_ACCOUNTS, buildBaselineRiskMatrix } from '../data/ventureOsCatalog';
 import { fetchMultiAngleWebIntelligence, fetchLiveSignalUpdates } from './searchService';
-
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY || '';
+import { apiFetch } from './http';
+import { serverStatusReady } from './serverStatus';
+import { ventureDisplayName } from './ventureName';
 
 export type ActiveAIProvider = 'gemini' | 'groq' | 'synthesized-local';
 
-export let currentActiveProvider: ActiveAIProvider = GEMINI_API_KEY
-  ? 'gemini'
-  : GROQ_API_KEY
-  ? 'groq'
-  : 'synthesized-local';
+// Updated after every call with whichever provider the server actually used.
+export let currentActiveProvider: ActiveAIProvider = 'gemini';
+
+serverStatusReady.then(status => {
+  if (status && !status.ai.gemini) currentActiveProvider = status.ai.groq ? 'groq' : 'synthesized-local';
+});
 
 function extractJson(text: string): any {
   try {
@@ -49,101 +50,22 @@ function extractJson(text: string): any {
   throw new Error('Unable to extract valid JSON from model response');
 }
 
-async function callGemini(prompt: string, apiKey: string, jsonMode = true): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`;
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: jsonMode
-        ? { temperature: 0.35, responseMimeType: 'application/json' }
-        : { temperature: 0.55 }
-    })
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.text();
-    throw new Error(`Gemini API Error (${response.status}): ${errorBody}`);
-  }
-
-  const json = await response.json();
-  const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) throw new Error('Empty response received from Gemini API');
-  return rawText;
-}
-
-async function callGroq(prompt: string, apiKey: string, jsonMode = true): Promise<string> {
-  const url = 'https://api.groq.com/openai/v1/chat/completions';
-  const models = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'];
-  let lastError: any = null;
-
-  for (const model of models) {
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            {
-              role: 'system',
-              content: jsonMode
-                ? 'You are an elite Venture Operating System Architect, CFO, and Startup Legal/Execution Strategist. Always reply in valid, well-formed JSON matching the required schema.'
-                : 'You are an elite, proactive startup cofounder and Venture Operating System Strategist. Be direct, practical, and clear.'
-            },
-            { role: 'user', content: prompt }
-          ],
-          ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
-          temperature: jsonMode ? 0.35 : 0.55
-        })
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.text();
-        throw new Error(`Groq API Error (${response.status}) with ${model}: ${errorBody}`);
-      }
-
-      const json = await response.json();
-      const rawText = json?.choices?.[0]?.message?.content;
-      if (!rawText) throw new Error(`Empty response received from Groq API with ${model}`);
-      return rawText;
-    } catch (err) {
-      lastError = err;
-      console.warn(`Groq model ${model} attempt failed, trying next fallback...`, err);
-    }
-  }
-
-  throw lastError || new Error('All Groq models failed');
-}
-
+/**
+ * Runs a prompt through the server AI proxy (Gemini primary, Groq failover). API keys never reach the browser.
+ * Throws when no provider is available or the user isn't signed in, so callers use their local fallback.
+ */
 async function executeDualPrompt(prompt: string, jsonMode = true): Promise<string> {
-  if (GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 0) {
-    try {
-      const result = await callGemini(prompt, GEMINI_API_KEY.trim(), jsonMode);
-      currentActiveProvider = 'gemini';
-      return result;
-    } catch (geminiError: any) {
-      console.warn('Gemini API exhausted or failed. Attempting fallback to Groq...', geminiError?.message || geminiError);
-    }
+  try {
+    const { text, provider } = await apiFetch<{ text: string; provider: ActiveAIProvider }>('/api/ai/generate', {
+      body: { prompt, jsonMode },
+      timeoutMs: 120000
+    });
+    currentActiveProvider = provider;
+    return text;
+  } catch (err) {
+    currentActiveProvider = 'synthesized-local';
+    throw err;
   }
-
-  if (GROQ_API_KEY && GROQ_API_KEY.trim().length > 0) {
-    try {
-      const result = await callGroq(prompt, GROQ_API_KEY.trim(), jsonMode);
-      currentActiveProvider = 'groq';
-      return result;
-    } catch (groqError: any) {
-      console.error('Groq API fallback also failed:', groqError);
-    }
-  }
-
-  currentActiveProvider = 'synthesized-local';
-  throw new Error('NO_API_KEYS_AVAILABLE');
 }
 
 /**
@@ -289,6 +211,8 @@ export async function generateFullVentureAnalysis(data: {
   solution: SolutionDetails;
   targetCustomers: TargetCustomerDetails;
 }): Promise<VentureState> {
+  // An unnamed venture gets a working title from its idea, so it isn't saved as "Untitled Venture".
+  data = { ...data, startupDetails: { ...data.startupDetails, name: ventureDisplayName(data.startupDetails, '') } };
   let liveSearchContext = '';
   let liveBenchmarks: any = undefined;
   try {
@@ -1079,16 +1003,20 @@ Return JSON only with recalibrated insights:
     lastUpdated: new Date().toISOString().split('T')[0]
   };
 
-  if (fieldName === 'problemSummary' || fieldName === 'Problem Statement') {
-    updatedDNA.coreAttributes.problemSummary = newValue;
-  } else if (fieldName === 'solutionSummary') {
-    updatedDNA.coreAttributes.solutionSummary = newValue;
-  } else if (fieldName === 'targetCustomerSummary' || fieldName === 'Target Customers') {
-    updatedDNA.coreAttributes.targetCustomerSummary = newValue;
-  } else if (fieldName === 'valuePropSummary' || fieldName === 'Value Proposition') {
-    updatedDNA.coreAttributes.valuePropSummary = newValue;
-  } else if (fieldName === 'industrySector') {
-    updatedDNA.coreAttributes.industrySector = newValue;
+  const FIELD_TO_ATTRIBUTE: Record<string, keyof BusinessDNA['coreAttributes']> = {
+    problemSummary: 'problemSummary',
+    'Problem Statement': 'problemSummary',
+    solutionSummary: 'solutionSummary',
+    targetCustomerSummary: 'targetCustomerSummary',
+    'Target Customers': 'targetCustomerSummary',
+    valuePropSummary: 'valuePropSummary',
+    'Value Proposition': 'valuePropSummary',
+    industrySector: 'industrySector'
+  };
+  const attributeKey = FIELD_TO_ATTRIBUTE[fieldName];
+  const previousValue = attributeKey ? currentVenture.businessDNA.coreAttributes[attributeKey] || '' : '';
+  if (attributeKey) {
+    updatedDNA.coreAttributes[attributeKey] = newValue;
   }
 
   try {
@@ -1099,7 +1027,7 @@ Return JSON only with recalibrated insights:
       id: `ref-${Date.now()}`,
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       changedField: fieldName,
-      previousValue: 'Previous configuration',
+      previousValue,
       newValue,
       reAnalysisSummary: parsed.reAnalysisSummary || `Recalibrated venture around updated ${fieldName}.`
     };
@@ -1118,7 +1046,7 @@ Return JSON only with recalibrated insights:
       id: `ref-${Date.now()}`,
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       changedField: fieldName,
-      previousValue: 'Previous configuration',
+      previousValue,
       newValue,
       reAnalysisSummary: `Recalibrated Business DNA around updated ${fieldName}.`
     };
