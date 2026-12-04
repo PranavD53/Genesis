@@ -90,7 +90,7 @@ describe('AuthModal', () => {
     await user.click(screen.getByRole('button', { name: 'Open sign in' }));
     await user.type(screen.getByLabelText('Registered Email Address'), USER.email);
     await user.type(screen.getByLabelText('Password'), 'Secret#123');
-    await user.click(screen.getByRole('button', { name: 'SIGN IN' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     const code = await screen.findByLabelText('6-Digit Email Code');
     await user.type(code, '123456');
@@ -114,7 +114,7 @@ describe('AuthModal', () => {
     await user.click(screen.getByRole('button', { name: 'Open sign in' }));
     await user.type(screen.getByLabelText('Registered Email Address'), USER.email);
     await user.type(screen.getByLabelText('Password'), 'Secret#123');
-    await user.click(screen.getByRole('button', { name: 'SIGN IN' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.queryByLabelText('6-Digit Email Code')).toBeNull();
@@ -128,7 +128,7 @@ describe('AuthModal', () => {
     await user.click(screen.getByRole('button', { name: 'Open sign in' }));
     await user.type(screen.getByLabelText('Registered Email Address'), USER.email);
     await user.type(screen.getByLabelText('Password'), 'wrong-password');
-    await user.click(screen.getByRole('button', { name: 'SIGN IN' }));
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Incorrect email or password.');
   });
 

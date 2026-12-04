@@ -19,8 +19,8 @@ const BackAndResend: React.FC<{
   resendLabel: string;
   disabled: boolean;
 }> = ({ onBack, backLabel, canResend, countdown, onResend, resendLabel, disabled }) => (
-  <div className="flex items-center justify-between text-xs pt-2 text-[#A7A7AD]">
-    <button type="button" onClick={onBack} className="underline hover:text-[#F5F5F5] transition-colors py-2">
+  <div className="flex items-center justify-between text-xs pt-2 text-muted">
+    <button type="button" onClick={onBack} className="underline hover:text-ink transition-colors py-2">
       {backLabel}
     </button>
     {canResend ? (
@@ -28,7 +28,7 @@ const BackAndResend: React.FC<{
         type="button"
         onClick={onResend}
         disabled={disabled}
-        className="text-[#B8A7FF] light:text-[#D6AA35] font-bold hover:underline py-2"
+        className="text-brand font-bold hover:underline py-2"
       >
         {resendLabel}
       </button>
@@ -222,12 +222,12 @@ export const AuthModal: React.FC = () => {
   );
 
   const eyebrow = resetStep
-    ? 'PASSWORD RESET'
+    ? 'Password reset'
     : isOtpSent
-    ? 'EMAIL CONFIRMATION'
+    ? 'Email confirmation'
     : authMode === 'register'
-    ? 'NEW FOUNDER REGISTRATION'
-    : 'FOUNDER SIGN IN';
+    ? 'New founder registration'
+    : 'Founder sign in';
   const title = resetStep
     ? 'Reset your password'
     : isOtpSent
@@ -249,13 +249,13 @@ export const AuthModal: React.FC = () => {
   const tabClass = (active: boolean) =>
     `min-h-[44px] py-2.5 text-sm font-medium rounded-lg transition-all ${
       active
-        ? 'bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] font-bold shadow-sm'
-        : 'text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]'
+        ? 'bg-brand text-on-brand font-bold shadow-sm'
+        : 'text-muted hover:text-ink'
     }`;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-[#050505]/85 light:bg-[#F7F1E5]/85 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-canvas/85 backdrop-blur-md animate-in fade-in duration-200"
       onMouseDown={e => {
         if (e.target === e.currentTarget) closeAuthModal();
       }}
@@ -267,29 +267,29 @@ export const AuthModal: React.FC = () => {
         aria-labelledby="auth-modal-title"
         aria-describedby="auth-modal-subtitle"
         tabIndex={-1}
-        className="relative w-full sm:max-w-md h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto overscroll-contain sm:rounded-3xl bg-[#0B0B0D] light:bg-[#FFF9EE] sm:border border-white/15 light:border-[#E6D9C4] shadow-2xl p-6 pt-[max(1.5rem,env(safe-area-inset-top))] sm:p-8 font-mono text-left space-y-5"
+        className="relative w-full sm:max-w-md h-full sm:h-auto sm:max-h-[92vh] overflow-y-auto overscroll-contain sm:rounded-3xl bg-surface sm:border border-ink/15 shadow-2xl p-6 pt-[max(1.5rem,env(safe-area-inset-top))] sm:p-8 text-left space-y-5"
       >
         <button
           type="button"
           onClick={closeAuthModal}
-          className="absolute top-4 right-4 sm:top-5 sm:right-5 p-3 sm:p-2 rounded-full text-[#A7A7AD] hover:text-[#F5F5F5] hover:bg-white/5 transition-colors"
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 p-3 sm:p-2 rounded-full text-muted hover:text-ink hover:bg-ink/5 transition-colors"
           aria-label="Close sign-in dialog"
         >
           <X className="w-4 h-4" />
         </button>
 
         <div className="space-y-1.5 pr-10">
-          <span className="text-xs uppercase tracking-widest text-[#B8A7FF] light:text-[#D6AA35] font-bold">{eyebrow}</span>
-          <h2 id="auth-modal-title" className="text-2xl font-medium tracking-tight text-[#F5F5F5] light:text-[#304B32]">
+          <span className="text-xs text-brand font-bold">{eyebrow}</span>
+          <h2 id="auth-modal-title" className="font-display text-2xl font-medium tracking-tight text-ink">
             {title}
           </h2>
-          <p id="auth-modal-subtitle" className="text-sm text-[#A7A7AD] light:text-[#58724A] leading-relaxed">
+          <p id="auth-modal-subtitle" className="text-sm text-muted leading-relaxed">
             {subtitle}
           </p>
         </div>
 
         {!isOtpSent && !resetStep && (
-          <div role="tablist" aria-label="Account" className="grid grid-cols-2 p-1 rounded-xl bg-white/5 light:bg-[#F7F1E5] border border-white/10 light:border-[#E6D9C4]">
+          <div role="tablist" aria-label="Account" className="grid grid-cols-2 p-1 rounded-xl bg-ink/5 border border-ink/10">
             <button type="button" role="tab" aria-selected={authMode === 'signin'} onClick={() => openAuthModal('signin')} className={tabClass(authMode === 'signin')}>
               Sign In
             </button>
@@ -300,14 +300,14 @@ export const AuthModal: React.FC = () => {
         )}
 
         {errorMessage && (
-          <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-400 leading-relaxed">
+          <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-negative/10 border border-negative/20 text-sm text-negative leading-relaxed">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {successMessage && (
-          <div role="status" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-sm text-emerald-400 leading-relaxed">
+          <div role="status" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-positive/10 border border-positive/20 text-sm text-positive leading-relaxed">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{successMessage}</span>
           </div>
@@ -326,16 +326,16 @@ export const AuthModal: React.FC = () => {
               placeholder="founder@domain.com"
             />
             <PrimaryButton loading={loading} disabled={!isEmailValid}>
-              SEND RESET CODE
+              Send reset code
             </PrimaryButton>
-            <div className="text-xs pt-1 text-[#A7A7AD]">
+            <div className="text-xs pt-1 text-muted">
               <button
                 type="button"
                 onClick={() => {
                   resetFields();
                   setResetStep(null);
                 }}
-                className="underline hover:text-[#F5F5F5] transition-colors py-2"
+                className="underline hover:text-ink transition-colors py-2"
               >
                 ← Back to sign in
               </button>
@@ -370,7 +370,7 @@ export const AuthModal: React.FC = () => {
               error="Passwords don't match."
             />
             <PrimaryButton loading={loading} disabled={otpCode.length < 6 || !isPasswordStrong || !isPasswordMatching}>
-              SET NEW PASSWORD & SIGN IN
+              Set new password & sign in
             </PrimaryButton>
             <BackAndResend
               onBack={() => {
@@ -388,22 +388,22 @@ export const AuthModal: React.FC = () => {
         ) : isOtpSent ? (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
             {codeField('6-Digit Email Code')}
-            <label className="flex items-start gap-3 p-3 rounded-xl bg-white/5 light:bg-[#F7F1E5] border border-white/10 light:border-[#E6D9C4] cursor-pointer text-sm text-[#D1D1D6] light:text-[#304B32]">
+            <label className="flex items-start gap-3 p-3 rounded-xl bg-ink/5 border border-ink/10 cursor-pointer text-sm text-body">
               <input
                 type="checkbox"
                 checked={trustDevice}
                 onChange={e => setTrustDevice(e.target.checked)}
-                className="mt-0.5 w-5 h-5 shrink-0 accent-[#B8A7FF]"
+                className="mt-0.5 w-5 h-5 shrink-0 accent-brand"
               />
               <span>
                 Trust this device for 30 days
-                <span className="block text-xs text-[#A7A7AD] mt-0.5">
+                <span className="block text-xs text-muted mt-0.5">
                   You'll still need your password, but won't be asked for an email code here. Don't tick this on a shared computer.
                 </span>
               </span>
             </label>
             <PrimaryButton loading={loading} disabled={otpCode.length < 6}>
-              {otpPurpose === 'register' ? 'CONFIRM & CREATE ACCOUNT' : 'CONFIRM & SIGN IN'}
+              {otpPurpose === 'register' ? 'Confirm & create account' : 'Confirm & sign in'}
             </PrimaryButton>
             <BackAndResend
               onBack={() => {
@@ -493,7 +493,7 @@ export const AuthModal: React.FC = () => {
               error="Passwords don't match."
             />
             <PrimaryButton loading={loading} disabled={!isNameValid || !isEmailValid || !isPasswordStrong || !isPasswordMatching}>
-              SEND VERIFICATION CODE
+              Send verification code
             </PrimaryButton>
           </form>
         ) : (
@@ -525,26 +525,26 @@ export const AuthModal: React.FC = () => {
                   resetFields();
                   setResetStep('email');
                 }}
-                className="text-xs text-[#B8A7FF] light:text-[#D6AA35] hover:underline py-2"
+                className="text-xs text-brand hover:underline py-2"
               >
                 Forgot password?
               </button>
             </div>
             <PrimaryButton loading={loading} disabled={!isEmailValid || password.length < 6}>
-              SIGN IN
+              Sign in
             </PrimaryButton>
-            <p className="text-xs text-[#A7A7AD] light:text-[#58724A] text-center">
+            <p className="text-xs text-muted text-center">
               We'll email you a 6-digit code unless you've trusted this device.
             </p>
           </form>
         )}
 
-        <div className="pt-3 border-t border-white/10 light:border-[#E6D9C4] flex items-center justify-between text-xs text-[#A7A7AD]">
+        <div className="pt-3 border-t border-ink/10 flex items-center justify-between text-xs text-muted">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+            <ShieldCheck className="w-4 h-4 text-positive" aria-hidden="true" />
             <span>AES-256-GCM encrypted · email-verified</span>
           </div>
-          <span className="font-mono text-xs text-[#74747B]">Genesis Auth</span>
+          <span className="text-xs text-faint">Genesis Auth</span>
         </div>
       </div>
     </div>

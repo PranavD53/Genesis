@@ -5,10 +5,12 @@ import { PlanCheckoutDialog, CheckoutPlan } from './PlanCheckoutDialog';
 import { ExpertBookingDialog } from './ExpertBookingDialog';
 import { PlansPanel } from './PlansPanel';
 import { ExpertsPanel } from './ExpertsPanel';
+import { CheckInCard } from './CheckInCard';
+import { MoneyTiles } from '../money/MoneyTiles';
 import { useVenture } from '../../context/VentureContext';
 import { useAuth } from '../../context/AuthContext';
 import { GlassPanel } from '../ui/GlassPanel';
-import { ChatMessageRenderer } from '../cofounder/ChatMessageRenderer';
+import { ChatMessageRenderer } from '../common/ChatMessageRenderer';
 import {
   generateWorkspaceArtifact,
   initiateRazorpayPayment,
@@ -97,6 +99,7 @@ export const VentureOperatingSystemView: React.FC = () => {
     activePlan: 'Free / Explorer'
   };
 
+  const desk = venture.money?.accounts.length ? venture.money : null;
   const activePlan: string = serverPlan?.plan || ops.activePlan;
   const netMonthlyCash = ops.monthlyRevenueValue - ops.monthlyExpenseValue;
   const runwayMonths =
@@ -212,29 +215,29 @@ export const VentureOperatingSystemView: React.FC = () => {
 
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-8 text-left">
         {/* Header & Tier Badge */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] block">
-              VENTURE OPERATING SYSTEM • POST-LAUNCH EXECUTION
+            <span className="text-xs text-brand block">
+              Venture operating system • post-launch execution
             </span>
-            <h1 className="text-3xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-              RUN, MEASURE & ESCALATE TO EXPERTS
+            <h1 className="font-display text-3xl font-medium tracking-tight text-ink">
+              Run, measure & escalate to experts
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-sm">
-            <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]">
-              Plan: <strong className="text-[#B8A7FF]">{activePlan}</strong>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="px-3 py-1.5 rounded-full bg-ink/5 border border-ink/15 text-body">
+              Plan: <strong className="text-brand">{activePlan}</strong>
             </span>
           </div>
         </div>
 
         {/* Sub-navigation Tabs */}
         {paymentNotice && (
-          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-sm font-mono text-emerald-300 flex items-center justify-between gap-2">
+          <div className="p-3 rounded-xl bg-positive/15 border border-positive/30 text-sm text-positive flex items-center justify-between gap-2">
             <span>{paymentNotice}</span>
             <button type="button" onClick={() => setPaymentNotice(null)} className="text-xs underline">
               Dismiss
@@ -242,7 +245,7 @@ export const VentureOperatingSystemView: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 font-mono text-sm border-b border-white/10 dark:border-white/10 light:border-[#E6D9C4] pb-3">
+        <div className="flex flex-wrap gap-2 text-sm border-b border-ink/10 pb-3">
           {[
             { id: 'dashboard', label: 'Operating KPI Dashboard', icon: LayoutDashboard },
             { id: 'workspace', label: 'AI Workspace Copilot', icon: Wand2 },
@@ -258,8 +261,8 @@ export const VentureOperatingSystemView: React.FC = () => {
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold transition-all border ${
                   active
-                    ? 'bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] border-transparent shadow-md'
-                    : 'bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] text-[#A7A7AD] border-white/10 dark:border-white/10 light:border-[#E6D9C4] hover:text-white'
+                    ? 'bg-brand text-on-brand border-transparent shadow-md'
+                    : 'bg-surface text-muted border-ink/10 hover:text-ink'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -273,81 +276,98 @@ export const VentureOperatingSystemView: React.FC = () => {
         {/* TAB 1: LIVE OPERATING KPI DASHBOARD                          */}
         {/* ============================================================ */}
         {activeTab === 'dashboard' && (
-          <div className="space-y-6 font-mono">
-            {/* Live KPI Input Cards */}
+          <div className="space-y-6">
+            {/* Live KPI Input Cards: the money desk's actual figures replace the typed-in ones once it's in use. */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 space-y-1.5">
-                <label className="text-xs uppercase text-[#A7A7AD] block">
-                  MONTHLY REVENUE ({ops.currencySymbol})
+              {desk ? (
+                <MoneyTiles desk={desk} />
+              ) : (
+                <>
+              <div className="p-4 rounded-2xl bg-surface/80 border border-ink/10 space-y-1.5">
+                <label className="text-xs text-muted block">
+                  Monthly revenue ({ops.currencySymbol})
                 </label>
                 <input
                   type="number"
                   value={ops.monthlyRevenueValue}
                   onChange={e => updateOperatingMetrics({ monthlyRevenueValue: Number(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#050505] dark:bg-[#050505] light:bg-white border border-white/15 text-base font-bold text-emerald-400 focus:outline-none focus:border-[#B8A7FF]"
+                  className="w-full px-3 py-2 rounded-lg bg-canvas border border-ink/15 text-base font-bold text-positive focus:outline-none focus:border-brand"
                 />
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 space-y-1.5">
-                <label className="text-xs uppercase text-[#A7A7AD] block">
-                  MONTHLY EXPENSES ({ops.currencySymbol})
+              <div className="p-4 rounded-2xl bg-surface/80 border border-ink/10 space-y-1.5">
+                <label className="text-xs text-muted block">
+                  Monthly expenses ({ops.currencySymbol})
                 </label>
                 <input
                   type="number"
                   value={ops.monthlyExpenseValue}
                   onChange={e => updateOperatingMetrics({ monthlyExpenseValue: Number(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#050505] dark:bg-[#050505] light:bg-white border border-white/15 text-base font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
+                  className="w-full px-3 py-2 rounded-lg bg-canvas border border-ink/15 text-base font-bold text-ink focus:outline-none focus:border-brand"
                 />
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 space-y-1.5">
-                <label className="text-xs uppercase text-[#A7A7AD] block">
-                  BANK CASH BALANCE ({ops.currencySymbol})
+              <div className="p-4 rounded-2xl bg-surface/80 border border-ink/10 space-y-1.5">
+                <label className="text-xs text-muted block">
+                  Bank cash balance ({ops.currencySymbol})
                 </label>
                 <input
                   type="number"
                   value={ops.cashBalanceValue}
                   onChange={e => updateOperatingMetrics({ cashBalanceValue: Number(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#050505] dark:bg-[#050505] light:bg-white border border-white/15 text-base font-bold text-[#B8A7FF] focus:outline-none focus:border-[#B8A7FF]"
+                  className="w-full px-3 py-2 rounded-lg bg-canvas border border-ink/15 text-base font-bold text-brand focus:outline-none focus:border-brand"
                 />
               </div>
+                </>
+              )}
 
-              <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 space-y-1.5">
-                <label className="text-xs uppercase text-[#A7A7AD] block">
-                  CUSTOMERS ACQUIRED
+              <div className="p-4 rounded-2xl bg-surface/80 border border-ink/10 space-y-1.5">
+                <label className="text-xs text-muted block">
+                  Customers acquired
                 </label>
                 <input
                   type="number"
                   value={ops.customersAcquired}
                   onChange={e => updateOperatingMetrics({ customersAcquired: Number(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 rounded-lg bg-[#050505] dark:bg-[#050505] light:bg-white border border-white/15 text-base font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
+                  className="w-full px-3 py-2 rounded-lg bg-canvas border border-ink/15 text-base font-bold text-ink focus:outline-none focus:border-brand"
                 />
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-[#B8A7FF]/35 space-y-1">
-                <span className="text-xs uppercase text-[#B8A7FF] block font-bold">LIVE RUNWAY & NET BURN</span>
-                <div className="text-lg font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+              {!desk && (
+              <div className="p-4 rounded-2xl bg-surface/80 border border-brand/35 space-y-1">
+                <span className="text-xs text-brand block font-bold">Live runway & net burn</span>
+                <div className="text-lg font-bold text-ink">
                   {typeof runwayMonths === 'number' ? `${runwayMonths} Months` : runwayMonths}
                 </div>
-                <span className={`text-sm font-bold block ${netMonthlyCash >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                <span className={`text-sm font-bold block ${netMonthlyCash >= 0 ? 'text-positive' : 'text-negative'}`}>
                   {netMonthlyCash >= 0 ? `+${ops.currencySymbol}${netMonthlyCash.toLocaleString()}/mo profit` : `${ops.currencySymbol}${netMonthlyCash.toLocaleString()}/mo burn`}
                 </span>
               </div>
+              )}
             </div>
+            {desk && (
+              <p className="text-sm text-muted -mt-2">
+                Sales, cash and runway come from your{' '}
+                <button type="button" onClick={() => setStage('money')} className="font-semibold text-brand underline underline-offset-2">
+                  Money desk
+                </button>
+                .
+              </p>
+            )}
 
             {/* Weekly Operating Review & Goals */}
             <GlassPanel padding="large" className="space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold uppercase tracking-wider text-[#B8A7FF]">
-                  WEEKLY OPERATING REVIEW & GOALS
+                <h3 className="text-sm font-bold text-brand">
+                  Weekly operating review & goals
                 </h3>
-                <span className="text-xs text-[#A7A7AD]">
-                  Active Pipeline Leads:{' '}
+                <span className="text-xs text-muted">
+                  Active pipeline leads:{' '}
                   <input
                     type="number"
                     value={ops.activePipelineLeads}
                     onChange={e => updateOperatingMetrics({ activePipelineLeads: Number(e.target.value) || 0 })}
-                    className="w-14 px-1.5 py-0.5 rounded bg-white/10 text-center text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]"
+                    className="w-14 px-1.5 py-0.5 rounded bg-ink/10 text-center text-ink"
                   />
                 </span>
               </div>
@@ -358,14 +378,14 @@ export const VentureOperatingSystemView: React.FC = () => {
                     key={g.id}
                     type="button"
                     onClick={() => toggleWeeklyGoal(g.id)}
-                    className="w-full p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border border-white/10 flex items-center gap-3 text-left text-sm"
+                    className="w-full p-3 rounded-xl bg-canvas border border-ink/10 flex items-center gap-3 text-left text-sm"
                   >
                     {g.completed ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-positive shrink-0" />
                     ) : (
-                      <Circle className="w-4 h-4 text-[#A7A7AD] shrink-0" />
+                      <Circle className="w-4 h-4 text-muted shrink-0" />
                     )}
-                    <span className={g.completed ? 'line-through text-[#A7A7AD]' : 'text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]'}>
+                    <span className={g.completed ? 'line-through text-muted' : 'text-ink'}>
                       {g.title}
                     </span>
                   </button>
@@ -385,16 +405,19 @@ export const VentureOperatingSystemView: React.FC = () => {
                   value={newGoalTitle}
                   onChange={e => setNewGoalTitle(e.target.value)}
                   placeholder="Add weekly operating task (e.g. Follow up with 12 trial leads)..."
-                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-white border border-white/15 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF]"
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-canvas border border-ink/15 text-sm text-ink focus:outline-none focus:border-brand"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 px-4 py-2.5 rounded-xl bg-[#B8A7FF] text-[#050505] text-sm font-bold uppercase"
+                  className="inline-flex items-center gap-1 px-4 py-2.5 rounded-xl bg-brand text-on-brand text-sm font-bold"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add
                 </button>
               </form>
             </GlassPanel>
+
+            {/* Keyed by venture, so switching ventures shows that venture's plan. */}
+            <CheckInCard key={(venture as any).id || venture.startupDetails.name} />
           </div>
         )}
 
@@ -402,18 +425,18 @@ export const VentureOperatingSystemView: React.FC = () => {
         {/* TAB 2: AI WORKSPACE DOCUMENT & SOP COPILOT                   */}
         {/* ============================================================ */}
         {activeTab === 'workspace' && (
-          <div className="space-y-5 font-mono">
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-5">
+            <div className="p-3.5 rounded-xl bg-caution/10 border border-caution/25 flex items-start gap-2.5 text-sm text-body">
+              <AlertTriangle className="w-4 h-4 text-caution shrink-0 mt-0.5" />
               <span>
-                <strong>AI Accuracy & Liability Notice:</strong> Drafts generated here accelerate execution, but should not be treated as formal legal, tax, or investment advice. Route regulated filings through our vetted CAs & Lawyers in the Expert Directory.
+                <strong>AI accuracy & liability notice:</strong> Drafts generated here accelerate execution, but should not be treated as formal legal, tax, or investment advice. Route regulated filings through our vetted CAs & Lawyers in the Expert Directory.
               </span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-4 space-y-3">
-                <label className="text-xs uppercase font-bold text-[#B8A7FF] block">
-                  SELECT ARTIFACT TO DRAFT
+                <label className="text-xs font-bold text-brand block">
+                  Select artifact to draft
                 </label>
                 <div className="space-y-1.5">
                   {WORKSPACE_TEMPLATES.map(tmpl => (
@@ -423,8 +446,8 @@ export const VentureOperatingSystemView: React.FC = () => {
                       onClick={() => setSelectedArtifact(tmpl)}
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm border transition-colors ${
                         selectedArtifact === tmpl
-                          ? 'bg-[#B8A7FF] text-[#050505] font-bold border-transparent'
-                          : 'bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border-white/10 text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]'
+                          ? 'bg-brand text-on-brand font-bold border-transparent'
+                          : 'bg-surface border-ink/10 text-body'
                       }`}
                     >
                       {tmpl}
@@ -437,14 +460,14 @@ export const VentureOperatingSystemView: React.FC = () => {
                   value={extraNotes}
                   onChange={e => setExtraNotes(e.target.value)}
                   placeholder="Optional custom focus (e.g. target ₹2,999/mo pricing or highlight Bengaluru pilot results)..."
-                  className="w-full p-3 rounded-xl bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-white border border-white/15 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none"
+                  className="w-full p-3 rounded-xl bg-surface border border-ink/15 text-sm text-ink focus:outline-none"
                 />
 
                 <button
                   type="button"
                   onClick={handleGenerateDoc}
                   disabled={isGeneratingDoc}
-                  className="w-full py-3 rounded-full text-sm font-bold uppercase bg-[#B8A7FF] text-[#050505] flex items-center justify-center gap-2 hover:scale-[1.02] transition-all disabled:opacity-50"
+                  className="w-full py-3 rounded-full text-sm font-bold bg-brand text-on-brand flex items-center justify-center gap-2 hover:scale-[1.02] transition-all disabled:opacity-50"
                 >
                   {isGeneratingDoc ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
                   {isGeneratingDoc ? 'Drafting Artifact...' : 'Generate Live Artifact'}
@@ -453,8 +476,8 @@ export const VentureOperatingSystemView: React.FC = () => {
 
               <div className="lg:col-span-8">
                 <GlassPanel padding="large" className="min-h-[380px] flex flex-col justify-between space-y-4">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                    <span className="text-sm font-bold text-[#B8A7FF]">{selectedArtifact}</span>
+                  <div className="flex items-center justify-between border-b border-ink/10 pb-2">
+                    <span className="text-sm font-bold text-brand">{selectedArtifact}</span>
                     {generatedOutput && (
                       <button
                         type="button"
@@ -463,7 +486,7 @@ export const VentureOperatingSystemView: React.FC = () => {
                           setCopiedDoc(true);
                           setTimeout(() => setCopiedDoc(false), 1800);
                         }}
-                        className="inline-flex items-center gap-1 text-sm text-[#B8A7FF] hover:underline"
+                        className="inline-flex items-center gap-1 text-sm text-brand hover:underline"
                       >
                         {copiedDoc ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                         {copiedDoc ? 'Copied' : 'Copy Draft'}
@@ -476,7 +499,7 @@ export const VentureOperatingSystemView: React.FC = () => {
                       <ChatMessageRenderer content={generatedOutput} isUser={false} />
                     </div>
                   ) : (
-                    <div className="flex-1 flex items-center justify-center text-sm text-[#A7A7AD] text-center py-12">
+                    <div className="flex-1 flex items-center justify-center text-sm text-muted text-center py-12">
                       Pick any document type on the left and click “Generate Live Artifact” to draft it grounded in your venture's DNA and metrics.
                     </div>
                   )}
@@ -527,16 +550,16 @@ export const VentureOperatingSystemView: React.FC = () => {
         )}
 
         {/* Bottom Navigation */}
-        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
-          <span className="text-sm font-mono text-[#A7A7AD]">
-            Venture Operating System Active
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-ink/10">
+          <span className="text-sm text-muted">
+            Venture operating system active
           </span>
 
           <button
             onClick={() => setStage('roadmap')}
-            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-medium bg-brand text-on-brand shadow-xl transition-all hover:scale-105"
           >
-            VIEW 90-DAY BRIEF & PRINT DOSSIER
+            View 90-day brief & print dossier
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

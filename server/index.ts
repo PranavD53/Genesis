@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import zlib from 'node:zlib';
-import { createGenesisApi } from './genesisApi';
+import { createGenesisApi, startDailyJobs } from './genesisApi';
 
 function loadEnv(): Record<string, string> {
   const env: Record<string, string> = {};
@@ -135,6 +135,7 @@ function main() {
   }
 
   const api = createGenesisApi(env);
+  const stopJobs = startDailyJobs(api);
   const serveStatic = createStaticHandler(distDir, { publicUrl: env.APP_PUBLIC_URL });
 
   const server = http.createServer((req, res) => {
@@ -158,6 +159,7 @@ function main() {
 
   const shutdown = (signal: string) => {
     console.log(`[genesis] ${signal} received, shutting down`);
+    stopJobs();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10_000).unref();
   };

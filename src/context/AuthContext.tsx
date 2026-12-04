@@ -1,5 +1,13 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { User, Session } from '@supabase/supabase-js';
+/** The signed-in founder (the shape the app has always used, kept after dropping the Supabase SDK). */
+export interface User {
+  id: string;
+  email?: string;
+  aud: string;
+  created_at: string;
+  app_metadata: { provider?: string };
+  user_metadata: { full_name?: string };
+}
 import { upsertEncryptedProfile, logAuditEvent, deleteAccountData } from '../services/dataService';
 import {
   apiFetch,
@@ -16,7 +24,6 @@ export type AuthMode = 'signin' | 'register';
 
 interface AuthContextType {
   user: User | null;
-  session: Session | null;
   loading: boolean;
   isAuthModalOpen: boolean;
   authMode: AuthMode;
@@ -99,7 +106,7 @@ function toUser(u: ServerUser): User {
     created_at: u.createdAt || new Date().toISOString(),
     app_metadata: { provider: 'email_password_otp' },
     user_metadata: { full_name: u.fullName }
-  } as User;
+  };
 }
 
 function errorText(err: unknown, fallback: string): string {
@@ -405,7 +412,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user,
-        session: null,
         loading,
         isAuthModalOpen,
         authMode,

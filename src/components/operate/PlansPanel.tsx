@@ -9,12 +9,12 @@ export const PlansPanel: React.FC<{
   isPaying: boolean;
   onSelect: (plan: CheckoutPlan) => void;
 }> = ({ activePlan, paidUntil, isPaying, onSelect: handleSelectPlan }) => (
-  <div className="space-y-5 font-mono text-sm">
+  <div className="space-y-5 text-sm">
     <div>
-      <h2 className="text-sm font-bold uppercase text-[#B8A7FF]">
-        VENTURE OPERATING SYSTEM TIERS & INSTITUTIONAL PORTAL
+      <h2 className="text-sm font-bold text-brand">
+        Venture operating system tiers & institutional portal
       </h2>
-      <p className="text-sm text-[#A7A7AD]">
+      <p className="text-sm text-muted">
         Hybrid subscription + outcome-based expert services built for individual founders and incubator cohorts.
       </p>
     </div>
@@ -27,26 +27,26 @@ export const PlansPanel: React.FC<{
             key={plan.name}
             className={`p-5 rounded-2xl border flex flex-col justify-between space-y-4 ${
               plan.recommended
-                ? 'bg-[#B8A7FF]/12 border-[#B8A7FF]'
-                : 'bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border-white/10 dark:border-white/10 light:border-[#E6D9C4]'
+                ? 'bg-brand/12 border-brand'
+                : 'bg-surface/80 border-ink/10'
             }`}
           >
             <div className="space-y-2">
-              <span className="text-xs uppercase text-[#A7A7AD] block">{plan.targetUser}</span>
-              <h3 className="text-base font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+              <span className="text-xs text-muted block">{plan.targetUser}</span>
+              <h3 className="text-base font-bold text-ink">
                 {plan.name}
               </h3>
-              <div className="text-sm font-bold text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15]">
+              <div className="text-sm font-bold text-brand">
                 {plan.price}
               </div>
               {isSelected && paidUntil ? (
-                <div className="text-xs text-emerald-300 light:text-emerald-700">
+                <div className="text-xs text-positive">
                   Paid until {new Date(paidUntil).toLocaleDateString()}
                 </div>
               ) : chargeAmountInr(plan.price) > 0 && plan.name !== 'Institutional' ? (
-                <div className="text-xs text-[#A7A7AD]">₹{chargeAmountInr(plan.price).toLocaleString('en-IN')} for 31 days · no auto-renew</div>
+                <div className="text-xs text-muted">₹{chargeAmountInr(plan.price).toLocaleString('en-IN')} for 31 days · no auto-renew</div>
               ) : null}
-              <p className="text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#58724A] leading-relaxed">
+              <p className="text-sm text-body leading-relaxed">
                 {plan.includes}
               </p>
             </div>
@@ -55,10 +55,10 @@ export const PlansPanel: React.FC<{
               type="button"
               disabled={isPaying}
               onClick={() => handleSelectPlan(plan)}
-              className={`w-full py-2 rounded-full text-xs font-bold uppercase transition-all ${
+              className={`w-full py-2 rounded-full text-xs font-bold transition-all ${
                 isSelected
-                  ? 'bg-emerald-500 text-black'
-                  : 'bg-white/10 hover:bg-[#B8A7FF] hover:text-black text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]'
+                  ? 'bg-positive text-canvas'
+                  : 'bg-ink/10 hover:bg-brand hover:text-on-brand text-ink'
               }`}
             >
               {isSelected ? '✓ Active Plan' : plan.price === '₹0 / mo' ? 'Use Free Tier' : 'Upgrade (Razorpay)'}

@@ -8,7 +8,7 @@ import {
 import {
   generateFullVentureAnalysis,
   recalibrateVentureWithAI,
-  askCofounderAI,
+  askNovaAI,
   conductConversationalIntake,
   generateWorkspaceArtifact,
   scanLiveSignalsWithAI,
@@ -33,6 +33,7 @@ import {
 } from './searchService';
 import { sendAlertEmailViaBrevo, isBrevoConfigured } from './emailService';
 import { initiateRazorpayPayment, isRazorpayConfigured } from './razorpayService';
+import { answerLocally, type NovaAlert, type NovaReply } from './nova';
 
 export {
   currentActiveProvider,
@@ -112,25 +113,51 @@ export async function refineVentureField(
   return recalibrated;
 }
 
-export async function queryCofounder(
+/** One turn with Nova: requests it can settle from the founder's data are answered locally, the rest go to the AI. */
+export async function queryNova(
   message: string,
   venture: VentureState,
-  history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
-  userId?: string
-): Promise<string> {
+  history: Array<{ role: 'user' | 'assistant'; content: string }>,
+  userId: string | undefined,
+  alerts: NovaAlert[]
+): Promise<NovaReply> {
   const ventureId = (venture as any)?.id || null;
   const ventureKey = ventureId || venture.startupDetails.name || 'default';
 
   saveCofounderMessageToSupabase(ventureId, 'user', message, userId, ventureKey).catch(() => {});
 
-  const aiReply = await askCofounderAI(message, venture, history);
+  const result = answerLocally(message, venture, alerts) ?? (await askNovaAI(message, venture, history, alerts));
 
-  saveCofounderMessageToSupabase(ventureId, 'assistant', aiReply, userId, ventureKey).catch(() => {});
+  saveCofounderMessageToSupabase(ventureId, 'assistant', result.reply, userId, ventureKey).catch(() => {});
 
-  return aiReply;
+  return result;
 }
 
-export async function getCofounderHistory(
+/** Saves a Nova message that didn't go through queryNova: a confirmation, and what came of it. */
+export function recordNovaMessage(venture: VentureState, role: 'user' | 'assistant', content: string, userId?: string): void {
+  const ventureId = (venture as any)?.id || null;
+  const ventureKey = ventureId || venture.startupDetails.name || 'default';
+  saveCofounderMessageToSupabase(ventureId, role, content, userId, ventureKey).catch(() => {});
+}
+
+/** Nova's advice when the founder is stuck at a check-in. Goes straight to the AI; the caller saves the reply. */
+export async function adviseNova(
+  problem: string,
+  venture: VentureState,
+  history: Array<{ role: 'user' | 'assistant'; content: string }>,
+  userId: string | undefined,
+  alerts: NovaAlert[]
+): Promise<NovaReply> {
+  recordNovaMessage(venture, 'user', problem, userId);
+  return askNovaAI(
+    `At today's check-in I said I'm stuck. What's blocking me: ${problem}\nSuggest two or three concrete next steps I can take today.`,
+    venture,
+    history,
+    alerts
+  );
+}
+
+export async function getNovaHistory(
   ventureId: string | null,
   userId?: string,
   ventureKeyFallback?: string

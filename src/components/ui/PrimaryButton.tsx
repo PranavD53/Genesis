@@ -21,7 +21,7 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
     type={type}
     disabled={disabled || loading}
     aria-busy={loading || undefined}
-    className={`w-full min-h-[44px] py-3.5 rounded-full text-sm font-mono font-bold tracking-wider uppercase bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 ${className}`}
+    className={`w-full min-h-[44px] py-3.5 rounded-full text-sm font-bold bg-brand text-on-brand hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 ${className}`}
     {...rest}
   >
     {loading ? (

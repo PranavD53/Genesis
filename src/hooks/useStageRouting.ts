@@ -5,6 +5,7 @@ import { VentureEvolutionStage } from '../types/venture';
 import { isUuid } from '../services/dataService';
 import { trackStageView } from '../services/metrics';
 import { ventureDisplayName } from '../services/ventureName';
+import { MODULE_LABELS, ModuleStage, isModuleStage } from '../data/ventureModules';
 
 /**
  * Keeps the address bar in step with the current screen, so Back/Forward, refresh and
@@ -15,21 +16,7 @@ import { ventureDisplayName } from '../services/ventureName';
  * The venture id lives in the query string so ids containing dots never look like file names.
  */
 
-export const STAGE_TITLES: Partial<Record<VentureEvolutionStage, string>> = {
-  dna: 'Blueprint & Validation',
-  market: 'Market & Locations',
-  competitor: 'Peers & Competition',
-  business: 'Model & Marketing',
-  financial: 'Cash Forecast & Loans',
-  decisions: 'Risk Survey',
-  resources: 'Resources & Launch Kit',
-  operate: 'Operating OS & Experts',
-  strategy: 'Live Daily Alerts',
-  roadmap: '90-Day Brief'
-};
-
-type ModuleStage = Exclude<VentureEvolutionStage, 'opening' | 'input-1' | 'trans-dna'>;
-const MODULE_STAGES = Object.keys(STAGE_TITLES) as ModuleStage[];
+const MODULE_STAGES = Object.keys(MODULE_LABELS) as ModuleStage[];
 
 interface Route {
   stage: VentureEvolutionStage;
@@ -175,7 +162,7 @@ export function useStageRouting(): void {
   // Tab title
   const name = ventureDisplayName(venture.startupDetails, '');
   useEffect(() => {
-    const section = STAGE_TITLES[currentStage];
+    const section = isModuleStage(currentStage) ? MODULE_LABELS[currentStage] : null;
     document.title =
       currentStage === 'input-1'
         ? 'Describe your idea · Genesis'

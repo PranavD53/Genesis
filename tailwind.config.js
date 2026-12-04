@@ -1,5 +1,9 @@
 import plugin from 'tailwindcss/plugin';
 
+// Theme colours are CSS variables (see src/index.css), so one class serves both themes
+// and opacity modifiers like bg-brand/10 still work.
+const token = name => `rgb(var(--${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -10,32 +14,30 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Dark Theme (Black + Silver + Lilac)
-        gDark: {
-          bg: '#050505',
-          surface: '#0B0B0D',
-          text: '#F5F5F5',
-          silver: '#A7A7AD',
-          muted: '#74747B',
-          accent: '#B8A7FF',
-          accentSoft: '#9180FF',
-          border: 'rgba(184, 167, 255, 0.12)',
+        canvas: token('canvas'),
+        surface: token('surface'),
+        ink: token('ink'),
+        body: token('body'),
+        muted: token('muted'),
+        faint: token('faint'),
+        brand: {
+          DEFAULT: token('brand'),
+          hover: token('brand-hover'),
         },
-        // Light Theme (Cream + Deep Green + Yellow)
-        gLight: {
-          bg: '#F7F1E5',
-          surface: '#FFF9EE',
-          beige: '#E6D9C4',
-          text: '#304B32',
-          green: '#58724A',
-          muted: '#7D9270',
-          accent: '#D6AA35',
-          accentSoft: '#EBD58A',
-          border: 'rgba(214, 170, 53, 0.2)',
-        }
+        'on-brand': token('on-brand'),
+        mark: token('mark'),
+        positive: token('positive'),
+        negative: token('negative'),
+        caution: token('caution'),
+        severity: {
+          medium: token('sev-medium'),
+          high: token('sev-high'),
+          critical: token('sev-critical'),
+        },
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['"Public Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Source Serif 4"', 'Georgia', 'serif'],
       },
       animation: {
         'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
@@ -49,4 +51,3 @@ export default {
     })
   ],
 }
-

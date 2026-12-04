@@ -65,7 +65,7 @@ export const ShareVentureDialog: React.FC<{ ventureId: string | null; ventureNam
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 font-mono print:hidden"
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 print:hidden"
       onMouseDown={e => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -76,27 +76,27 @@ export const ShareVentureDialog: React.FC<{ ventureId: string | null; ventureNam
         aria-modal="true"
         aria-labelledby="share-title"
         tabIndex={-1}
-        className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/15 light:border-[#E6D9C4] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 text-left"
+        className="relative w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-surface border border-ink/15 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 text-left"
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute top-4 right-4 p-2 rounded-full text-[#A7A7AD] hover:text-[#F5F5F5] hover:bg-white/5"
+          className="absolute top-4 right-4 p-2 rounded-full text-muted hover:text-ink hover:bg-ink/5"
         >
           <X className="w-4 h-4" />
         </button>
-        <h3 id="share-title" className="text-xl font-medium text-[#F5F5F5] light:text-[#304B32] pr-8 flex items-center gap-2">
-          <Link2 className="w-5 h-5 text-[#B8A7FF]" aria-hidden="true" />
+        <h3 id="share-title" className="font-display text-xl font-medium text-ink pr-8 flex items-center gap-2">
+          <Link2 className="w-5 h-5 text-brand" aria-hidden="true" />
           Share “{ventureName}”
         </h3>
-        <p className="text-sm text-[#A7A7AD] light:text-[#58724A] leading-relaxed">
+        <p className="text-sm text-muted leading-relaxed">
           Anyone with the link can read this venture's brief, including its market, financial projections and roadmap, for 30
           days. Your operating numbers, chats, alerts and account details are not included.
         </p>
 
         {!ventureId ? (
-          <p role="alert" className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-300 light:text-amber-700">
+          <p role="alert" className="p-3 rounded-xl bg-caution/10 border border-caution/30 text-sm text-caution">
             Sign in and let this venture finish saving to the cloud before sharing it.
           </p>
         ) : link ? (
@@ -110,25 +110,25 @@ export const ShareVentureDialog: React.FC<{ ventureId: string | null; ventureNam
                 readOnly
                 value={link}
                 onFocus={e => e.currentTarget.select()}
-                className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-[#050505] light:bg-white border border-white/15 light:border-[#E6D9C4] text-sm text-[#F5F5F5] light:text-[#304B32]"
+                className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-canvas border border-ink/15 text-sm text-ink"
               />
               <button
                 type="button"
                 onClick={copy}
-                className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-xl text-xs font-bold uppercase bg-[#B8A7FF] text-[#050505]"
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-4 rounded-xl text-xs font-bold bg-brand text-on-brand"
               >
                 {copied ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
                 {copied ? 'Copied' : 'Copy'}
               </button>
             </div>
             {expiresAt && (
-              <p className="text-xs text-[#A7A7AD]">Expires {new Date(expiresAt).toLocaleDateString()}.</p>
+              <p className="text-xs text-muted">Expires {new Date(expiresAt).toLocaleDateString()}.</p>
             )}
             <button
               type="button"
               onClick={turnOff}
               disabled={busy}
-              className="text-xs underline text-red-300 light:text-red-700 py-2"
+              className="text-xs underline text-negative py-2"
             >
               Turn off sharing
             </button>
@@ -140,20 +140,20 @@ export const ShareVentureDialog: React.FC<{ ventureId: string | null; ventureNam
         )}
 
         {!link && ventureId && (
-          <p className="text-xs text-[#74747B]">Creating a link turns off any link you shared before.</p>
+          <p className="text-xs text-faint">Creating a link turns off any link you shared before.</p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-red-400">
+          <p role="alert" className="text-sm text-negative">
             {error}
           </p>
         )}
         {notice && (
-          <p role="status" className="text-sm text-emerald-400">
+          <p role="status" className="text-sm text-positive">
             {notice}
           </p>
         )}
         {ventureId && !link && !notice && (
-          <button type="button" onClick={turnOff} disabled={busy} className="text-xs underline text-[#A7A7AD] py-1">
+          <button type="button" onClick={turnOff} disabled={busy} className="text-xs underline text-muted py-1">
             Turn off any existing link
           </button>
         )}

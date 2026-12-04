@@ -33,13 +33,13 @@ export const PasswordChecklist: React.FC<{ password: string }> = ({ password }) 
     [r.hasSpecial, '1 Special character (!@#$%)', 'col-span-2']
   ];
   return (
-    <ul aria-label="Password requirements" className="grid grid-cols-2 gap-1.5 p-3 rounded-xl bg-white/5 light:bg-[#F7F1E5] text-xs mt-1.5">
+    <ul aria-label="Password requirements" className="grid grid-cols-2 gap-1.5 p-3 rounded-xl bg-ink/5 text-xs mt-1.5">
       {items.map(([ok, label, extra]) => (
-        <li key={label} className={`flex items-center gap-1.5 ${extra || ''} ${ok ? 'text-emerald-400' : 'text-[#A7A7AD]'}`}>
+        <li key={label} className={`flex items-center gap-1.5 ${extra || ''} ${ok ? 'text-positive' : 'text-muted'}`}>
           {ok ? (
             <Check className="w-3.5 h-3.5" aria-hidden="true" />
           ) : (
-            <span className="w-1.5 h-1.5 rounded-full bg-[#74747B]" aria-hidden="true" />
+            <span className="w-1.5 h-1.5 rounded-full bg-faint" aria-hidden="true" />
           )}
           {label}
           <span className="sr-only">{ok ? '(met)' : '(not met)'}</span>

@@ -3,146 +3,70 @@
 @tailwind utilities;
 
 /* ============================================================ */
-/* GENESIS DUAL THEME ENGINE                                    */
-/* Dark Theme: Black (#050505) + White (#F5F5F5) + Grey (#74747B) + Silver (#A7A7AD) + Lilac (#B8A7FF) */
-/* Light Theme: White (#FFFFFF) + Cream (#F7F1E5) + Beige (#FFF9EE/#E6D9C4) + Lime Green (#65A30D) + Lemon Yellow (#FACC15) */
+/* GENESIS THEME TOKENS                                         */
+/* Calm Operator: ledger paper, ink and one deep-green brand.   */
+/* RGB channels, so Tailwind can add opacity (bg-brand/10).     */
+/* Every text token meets WCAG AA (4.5:1) on canvas and surface. */
 /* ============================================================ */
 
 @layer base {
-  :root, html.dark {
-    --bg-primary: #050505;
-    --bg-surface: #0B0B0D;
-    --bg-card: #0B0B0D;
-    --bg-elevated: #141418;
-    --text-primary: #F5F5F5;
-    --text-secondary: #A7A7AD;
-    --text-muted: #74747B;
-    --accent-main: #B8A7FF;
-    --accent-glow: rgba(184, 167, 255, 0.25);
-    --border-color: rgba(255, 255, 255, 0.1);
-  }
-
+  :root,
   html.light {
-    --bg-primary: #F7F1E5; /* Cream */
-    --bg-surface: #FFF9EE; /* Warm Beige Surface */
-    --bg-card: #FFF9EE; /* Warm Cream Card */
-    --bg-elevated: #FFFFFF; /* Pure White Elevated */
-    --text-primary: #1C3B2B; /* Deep Forest Text */
-    --text-secondary: #304B32; /* Deep Green Subtext */
-    --text-muted: #65A30D; /* Lime Green Muted */
-    --accent-main: #65A30D; /* Lime Green */
-    --accent-yellow: #FACC15; /* Lemon Yellow */
-    --accent-glow: rgba(250, 204, 21, 0.3);
-    --border-color: #E6D9C4; /* Beige Border */
+    color-scheme: light;
+    --canvas: 244 245 240;       /* #F4F5F0 ledger paper */
+    --surface: 255 255 255;      /* #FFFFFF sheet */
+    --ink: 21 36 29;             /* #15241D ledger ink */
+    --body: 46 59 52;            /* #2E3B34 */
+    --muted: 86 99 91;           /* #56635B */
+    --faint: 107 119 111;        /* #6B776F */
+    --brand: 31 92 69;           /* #1F5C45 ledger green */
+    --brand-hover: 23 74 55;     /* #174A37 */
+    --on-brand: 255 255 255;
+    --mark: 241 220 140;         /* #F1DC8C highlighter */
+    --positive: 23 114 63;       /* #17723F */
+    --negative: 180 35 24;       /* #B42318 */
+    --caution: 138 90 0;         /* #8A5A00 */
+    /* Risk severity: one red, light to dark (validated ordinal ramp). */
+    --sev-medium: 232 137 122;   /* #E8897A */
+    --sev-high: 201 64 47;       /* #C9402F */
+    --sev-critical: 149 28 21;   /* #951C15 */
   }
 
-  html.dark body {
-    background-color: #050505;
-    color: #F5F5F5;
-  }
-
-  html.light body {
-    background-color: #F7F1E5;
-    color: #1C3B2B;
+  html.dark {
+    color-scheme: dark;
+    --canvas: 14 20 17;          /* #0E1411 */
+    --surface: 21 29 25;         /* #151D19 */
+    --ink: 232 237 233;          /* #E8EDE9 */
+    --body: 203 211 206;         /* #CBD3CE */
+    --muted: 154 166 159;        /* #9AA69F */
+    --faint: 125 137 130;        /* #7D8982 */
+    --brand: 124 196 160;        /* #7CC4A0 */
+    --brand-hover: 149 211 180;  /* #95D3B4 */
+    --on-brand: 14 20 17;
+    --mark: 92 80 28;            /* #5C501C */
+    --positive: 95 208 143;      /* #5FD08F */
+    --negative: 249 112 102;     /* #F97066 */
+    --caution: 232 181 74;       /* #E8B54A */
+    --sev-medium: 154 58 47;     /* #9A3A2F */
+    --sev-high: 212 88 76;       /* #D4584C */
+    --sev-critical: 251 149 140; /* #FB958C */
   }
 
   body {
-    font-family: 'Inter', sans-serif;
+    background-color: rgb(var(--canvas));
+    color: rgb(var(--ink));
+    font-family: 'Public Sans', system-ui, sans-serif;
     transition: background-color 0.3s ease, color 0.3s ease;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-weight: 500;
   }
-}
 
-/* ============================================================ */
-/* LIGHT THEME EXPLICIT SELECTOR OVERRIDES                      */
-/* Ensures 100% theme adaptation across every single component */
-/* ============================================================ */
-
-html.light {
-  background-color: #F7F1E5 !important;
-  color: #1C3B2B !important;
-}
-
-html.light body,
-html.light main,
-html.light div#root {
-  background-color: #F7F1E5 !important;
-  color: #1C3B2B !important;
-}
-
-/* Light Theme Container Overrides */
-html.light .bg-\[\#050505\],
-html.light .bg-\[\#0B0B0D\],
-html.light .bg-\[\#030405\],
-html.light .bg-\[\#080711\],
-html.light .bg-\[\#080C14\],
-html.light .bg-\[\#07090C\] {
-  background-color: #FFF9EE !important;
-  border-color: #E6D9C4 !important;
-  color: #1C3B2B !important;
-}
-
-/* Light Theme Card Surface Overrides */
-html.light .bg-\[\#050505\]\/80,
-html.light .bg-\[\#0B0B0D\]\/80,
-html.light .bg-\[\#0B0B0D\]\/90,
-html.light .bg-\[\#050505\]\/90,
-html.light .bg-\[\#0B0B0D\]\/60 {
-  background-color: rgba(255, 249, 238, 0.95) !important;
-  border-color: #E6D9C4 !important;
-  color: #1C3B2B !important;
-}
-
-/* Light Theme Text Overrides */
-html.light .text-\[\#F5F5F5\],
-html.light .text-\[\#F4F6F8\],
-html.light .text-white {
-  color: #1C3B2B !important;
-}
-
-html.light .text-\[\#A7A7AD\],
-html.light .text-\[\#74747B\],
-html.light .text-\[\#8D96A5\],
-html.light .text-\[\#C4CAD3\] {
-  color: #4D6B50 !important;
-}
-
-/* Light Theme Accents (Lilac/Blue -> Lime Green & Lemon Yellow) */
-html.light .text-\[\#B8A7FF\],
-html.light .text-\[\#9180FF\],
-html.light .text-\[\#3B82F6\],
-html.light .text-\[\#2563EB\] {
-  color: #65A30D !important; /* Lime Green */
-}
-
-html.light .bg-\[\#B8A7FF\],
-html.light .bg-\[\#2563EB\],
-html.light .bg-\[\#3B82F6\] {
-  background-color: #FACC15 !important; /* Lemon Yellow */
-  color: #1C3B2B !important;
-}
-
-html.light .border-\[\#B8A7FF\],
-html.light .border-\[\#2563EB\],
-html.light .border-\[\#1B2A40\] {
-  border-color: #65A30D !important;
-}
-
-/* Form Controls in Light Mode */
-html.light input,
-html.light textarea,
-html.light select {
-  background-color: #FFFFFF !important;
-  color: #1C3B2B !important;
-  border-color: #E6D9C4 !important;
-}
-
-html.light input::placeholder,
-html.light textarea::placeholder {
-  color: #65A30D !important;
+  ::selection {
+    background: rgb(var(--mark));
+    color: rgb(var(--ink));
+  }
 }
 
 /* ============================================================ */
@@ -218,11 +142,8 @@ html.light textarea::placeholder {
 
 /* Accessibility: a visible focus ring for keyboard users (mouse clicks don't show it). */
 :focus-visible {
-  outline: 2px solid #b8a7ff;
+  outline: 2px solid rgb(var(--brand));
   outline-offset: 2px;
-}
-.light :focus-visible {
-  outline-color: #8c6d15;
 }
 
 /* Skip link: hidden until focused with the keyboard. */
@@ -233,10 +154,9 @@ html.light textarea::placeholder {
   z-index: 100;
   padding: 0.5rem 1rem;
   border-radius: 9999px;
-  background: #b8a7ff;
-  color: #050505;
-  font-family: ui-monospace, monospace;
-  font-size: 0.8rem;
+  background: rgb(var(--brand));
+  color: rgb(var(--on-brand));
+  font-size: 0.875rem;
   font-weight: 700;
   transform: translateY(-200%);
 }
@@ -250,30 +170,17 @@ html.light textarea::placeholder {
   height: 6px;
 }
 
-.dark ::-webkit-scrollbar-track {
-  background: #050505;
+::-webkit-scrollbar-track {
+  background: rgb(var(--canvas));
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(184, 167, 255, 0.25);
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--ink) / 0.18);
   border-radius: 9999px;
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #B8A7FF;
-}
-
-.light ::-webkit-scrollbar-track {
-  background: #F7F1E5;
-}
-
-.light ::-webkit-scrollbar-thumb {
-  background: rgba(250, 204, 21, 0.4);
-  border-radius: 9999px;
-}
-
-.light ::-webkit-scrollbar-thumb:hover {
-  background: #FACC15;
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--ink) / 0.35);
 }
 
 .scrollbar-none::-webkit-scrollbar {
@@ -299,11 +206,7 @@ html.light textarea::placeholder {
 .chat-markdown-content strong,
 .chat-markdown-content b {
   font-weight: 700;
-  color: #FFFFFF;
-}
-html.light .chat-markdown-content strong,
-html.light .chat-markdown-content b {
-  color: #1C3B2B;
+  color: rgb(var(--ink));
 }
 .chat-markdown-content ul {
   list-style-type: disc;
@@ -331,17 +234,13 @@ html.light .chat-markdown-content b {
   font-size: 0.85em;
   padding: 0.15rem 0.35rem;
   border-radius: 0.25rem;
-  background-color: rgba(255, 255, 255, 0.1);
-  color: #B8A7FF;
-}
-html.light .chat-markdown-content code {
-  background-color: rgba(0, 0, 0, 0.06);
-  color: #65A30D;
+  background-color: rgb(var(--ink) / 0.06);
+  color: rgb(var(--brand));
 }
 .chat-markdown-content pre {
   padding: 0.75rem;
   border-radius: 0.5rem;
-  background-color: #050505;
+  background-color: rgb(var(--canvas));
   overflow-x: auto;
   margin: 0.5rem 0;
 }
@@ -352,13 +251,7 @@ html.light .chat-markdown-content code {
   font-weight: 700;
   margin-top: 0.6rem;
   margin-bottom: 0.25rem;
-  color: #F5F5F5;
-}
-html.light .chat-markdown-content h1,
-html.light .chat-markdown-content h2,
-html.light .chat-markdown-content h3,
-html.light .chat-markdown-content h4 {
-  color: #1C3B2B;
+  color: rgb(var(--ink));
 }
 
 /* ============================================================ */
@@ -382,6 +275,7 @@ html.light .chat-markdown-content h4 {
   header,
   nav,
   button,
+  .skip-link,
   .print\:hidden,
   .print-hidden,
   [data-print-hide="true"] {
@@ -405,38 +299,30 @@ html.light .chat-markdown-content h4 {
     text-shadow: none !important;
   }
 
-  .text-\[\#F5F5F5\],
-  .text-\[\#A7A7AD\],
-  .text-\[\#D1D1D6\],
-  .text-white {
-    color: #1F2937 !important;
+  /* Paper is always the light theme. */
+  :root,
+  html.dark,
+  html.light {
+    --canvas: 255 255 255;
+    --surface: 255 255 255;
+    --ink: 17 24 20;
+    --body: 34 44 38;
+    --muted: 70 82 75;
+    --faint: 90 102 95;
+    --brand: 31 92 69;
+    --on-brand: 255 255 255;
+    --positive: 23 114 63;
+    --negative: 180 35 24;
+    --caution: 138 90 0;
+    --sev-medium: 232 137 122;
+    --sev-high: 201 64 47;
+    --sev-critical: 149 28 21;
   }
 
-  .text-\[\#B8A7FF\],
-  .text-\[\#8C6D15\],
-  .text-\[\#65A30D\] {
-    color: #4338CA !important;
-    font-weight: 600 !important;
-  }
-
-  /* Crisp cards and borders for paper output */
-  .bg-\[\#050505\],
-  .bg-\[\#0B0B0D\],
-  .bg-\[\#050505\]\/80,
-  .bg-\[\#0B0B0D\]\/80,
-  .bg-\[\#0B0B0D\]\/90,
-  .bg-\[\#050505\]\/70 {
-    background-color: #F9FAFB !important;
-    border: 1px solid #D1D5DB !important;
-    color: #111827 !important;
-    break-inside: avoid;
-  }
-
-  .border-white\/10,
-  .border-white\/15,
-  .border-white\/20,
-  .border-white\/5 {
+  .bg-surface,
+  .bg-canvas {
     border-color: #D1D5DB !important;
+    break-inside: avoid;
   }
 
   .break-inside-avoid {
@@ -463,31 +349,42 @@ html.light .chat-markdown-content h4 {
   }
 }
 
-/* Shared venture brief (rendered Markdown). */
+/* Shared venture brief (rendered Markdown): set like an investor memo. */
 .venture-brief {
-  line-height: 1.65;
-  font-size: 0.95rem;
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: rgb(var(--body));
 }
 .venture-brief h1 {
-  font-size: 2rem;
+  font-size: 2.25rem;
   font-weight: 600;
+  line-height: 1.15;
   margin: 1rem 0 0.75rem;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+  color: rgb(var(--ink));
 }
 .venture-brief h2 {
-  font-size: 0.8rem;
-  font-family: ui-monospace, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: #b8a7ff;
-  margin: 2.25rem 0 0.75rem;
-  padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: rgb(var(--ink));
+  margin: 2.5rem 0 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgb(var(--ink) / 0.12);
+}
+.venture-brief h3 {
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgb(var(--ink));
+  margin: 1.5rem 0 0.5rem;
 }
 .venture-brief p,
 .venture-brief ul,
 .venture-brief ol {
-  margin: 0.6rem 0;
+  margin: 0.75rem 0;
+  max-width: 68ch;
 }
 .venture-brief ul {
   list-style: disc;
@@ -498,42 +395,35 @@ html.light .chat-markdown-content h4 {
   padding-left: 1.25rem;
 }
 .venture-brief strong {
-  color: #fff;
+  color: rgb(var(--ink));
 }
 .venture-brief table {
   display: block;
   overflow-x: auto;
   border-collapse: collapse;
   width: 100%;
-  margin: 0.75rem 0;
-  font-size: 0.85rem;
+  margin: 1rem 0;
+  font-family: 'Public Sans', system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 .venture-brief th,
 .venture-brief td {
   text-align: left;
   vertical-align: top;
   padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgb(var(--ink) / 0.12);
   min-width: 8rem;
 }
 .venture-brief th {
-  background: rgba(255, 255, 255, 0.05);
+  font-weight: 600;
+  color: rgb(var(--ink));
+  border-bottom-color: rgb(var(--ink) / 0.4);
 }
 .venture-brief hr {
   margin: 2rem 0 1rem;
-  border-color: rgba(255, 255, 255, 0.1);
+  border-color: rgb(var(--ink) / 0.12);
 }
 .venture-brief em {
-  color: #a7a7ad;
-}
-html.light .venture-brief h2 {
-  color: #8c6d15;
-  border-color: #e6d9c4;
-}
-html.light .venture-brief strong {
-  color: #1c3b2b;
-}
-html.light .venture-brief th,
-html.light .venture-brief td {
-  border-color: #e6d9c4;
+  color: rgb(var(--muted));
 }

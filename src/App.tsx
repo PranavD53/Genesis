@@ -1,8 +1,6 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { VentureProvider, useVenture } from './context/VentureContext';
-import { FlowingLinesBackground } from './components/common/FlowingLinesBackground';
-import { AmbientGlow } from './components/common/AmbientGlow';
 import { FloatingNavBar } from './components/common/FloatingNavBar';
 import { VentureModuleNav } from './components/common/VentureModuleNav';
 import { TransitionScreen } from './components/common/TransitionScreen';
@@ -12,10 +10,13 @@ import { AuthModal } from './components/auth/AuthModal';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { Toaster } from './components/common/Toaster';
 import { useStageRouting } from './hooks/useStageRouting';
+import { WorkspaceTopBar } from './components/common/WorkspaceTopBar';
+import { isModuleStage } from './data/ventureModules';
 
 // Stage views are code-split: the landing screen loads first, the rest on demand (and prefetched when idle).
 const loaders = {
   ConversationalIntake: () => import('./components/input/ConversationalIntake'),
+  VentureOverview: () => import('./components/overview/VentureOverview'),
   BusinessDNAOrbit: () => import('./components/venture/BusinessDNAOrbit'),
   MarketAnalysisView: () => import('./components/analysis/MarketAnalysisView'),
   CompetitorMatrixView: () => import('./components/analysis/CompetitorMatrixView'),
@@ -24,15 +25,19 @@ const loaders = {
   RiskOpportunityRadar: () => import('./components/decision/RiskOpportunityRadar'),
   ResourcesAndLaunchKitView: () => import('./components/resources/ResourcesAndLaunchKitView'),
   VentureOperatingSystemView: () => import('./components/operate/VentureOperatingSystemView'),
+  MoneyDeskView: () => import('./components/money/MoneyDeskView'),
+  DocumentVaultView: () => import('./components/documents/DocumentVaultView'),
   FinalVentureArtifact: () => import('./components/roadmap/FinalVentureArtifact'),
   ContinuousSignalFeed: () => import('./components/intelligence/ContinuousSignalFeed'),
-  CofounderDrawer: () => import('./components/cofounder/CofounderDrawer'),
+  ActivityLogView: () => import('./components/activity/ActivityLogView'),
+  NovaPanel: () => import('./components/nova/NovaPanel'),
   AccountSettingsModal: () => import('./components/auth/AccountSettingsModal'),
 };
 const SharedVentureView = lazy(() =>
   import('./components/share/SharedVentureView').then(m => ({ default: m.SharedVentureView }))
 );
 const ConversationalIntake = lazy(() => loaders.ConversationalIntake().then(m => ({ default: m.ConversationalIntake })));
+const VentureOverview = lazy(() => loaders.VentureOverview().then(m => ({ default: m.VentureOverview })));
 const BusinessDNAOrbit = lazy(() => loaders.BusinessDNAOrbit().then(m => ({ default: m.BusinessDNAOrbit })));
 const MarketAnalysisView = lazy(() => loaders.MarketAnalysisView().then(m => ({ default: m.MarketAnalysisView })));
 const CompetitorMatrixView = lazy(() => loaders.CompetitorMatrixView().then(m => ({ default: m.CompetitorMatrixView })));
@@ -41,9 +46,12 @@ const FinancialScenariosView = lazy(() => loaders.FinancialScenariosView().then(
 const RiskOpportunityRadar = lazy(() => loaders.RiskOpportunityRadar().then(m => ({ default: m.RiskOpportunityRadar })));
 const ResourcesAndLaunchKitView = lazy(() => loaders.ResourcesAndLaunchKitView().then(m => ({ default: m.ResourcesAndLaunchKitView })));
 const VentureOperatingSystemView = lazy(() => loaders.VentureOperatingSystemView().then(m => ({ default: m.VentureOperatingSystemView })));
+const MoneyDeskView = lazy(() => loaders.MoneyDeskView().then(m => ({ default: m.MoneyDeskView })));
+const DocumentVaultView = lazy(() => loaders.DocumentVaultView().then(m => ({ default: m.DocumentVaultView })));
+const ActivityLogView = lazy(() => loaders.ActivityLogView().then(m => ({ default: m.ActivityLogView })));
 const FinalVentureArtifact = lazy(() => loaders.FinalVentureArtifact().then(m => ({ default: m.FinalVentureArtifact })));
 const ContinuousSignalFeed = lazy(() => loaders.ContinuousSignalFeed().then(m => ({ default: m.ContinuousSignalFeed })));
-const CofounderDrawer = lazy(() => loaders.CofounderDrawer().then(m => ({ default: m.CofounderDrawer })));
+const NovaPanel = lazy(() => loaders.NovaPanel().then(m => ({ default: m.NovaPanel })));
 const AccountSettingsModal = lazy(() => loaders.AccountSettingsModal().then(m => ({ default: m.AccountSettingsModal })));
 
 function usePrefetchViews() {
@@ -61,13 +69,13 @@ function usePrefetchViews() {
 
 const ViewFallback: React.FC = () => (
   <div role="status" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-4" aria-label="Loading">
-    <div className="h-8 w-2/5 rounded-xl bg-white/5 light:bg-black/5 animate-pulse" />
+    <div className="h-8 w-2/5 rounded-xl bg-ink/5 animate-pulse" />
     <div className="grid gap-4 sm:grid-cols-3">
       {[0, 1, 2].map(i => (
-        <div key={i} className="h-32 rounded-2xl bg-white/5 light:bg-black/5 animate-pulse" />
+        <div key={i} className="h-32 rounded-2xl bg-ink/5 animate-pulse" />
       ))}
     </div>
-    <div className="h-64 rounded-2xl bg-white/5 light:bg-black/5 animate-pulse" />
+    <div className="h-64 rounded-2xl bg-ink/5 animate-pulse" />
     <span className="sr-only">Loading…</span>
   </div>
 );
@@ -102,11 +110,12 @@ const MainContent: React.FC = () => {
           waitWhile={isProcessing}
           steps={BUILD_STEPS}
           onCancel={cancelGeneration}
-          onComplete={() => setStage('dna')}
+          onComplete={() => setStage('overview')}
         />
       )}
 
       {/* 3. Venture Operating System Modules */}
+      {currentStage === 'overview' && <VentureOverview />}
       {currentStage === 'dna' && <BusinessDNAOrbit />}
       {currentStage === 'market' && <MarketAnalysisView />}
       {currentStage === 'competitor' && <CompetitorMatrixView />}
@@ -115,8 +124,11 @@ const MainContent: React.FC = () => {
       {currentStage === 'decisions' && <RiskOpportunityRadar />}
       {currentStage === 'resources' && <ResourcesAndLaunchKitView />}
       {currentStage === 'operate' && <VentureOperatingSystemView />}
+      {currentStage === 'money' && <MoneyDeskView />}
+      {currentStage === 'documents' && <DocumentVaultView />}
       {currentStage === 'roadmap' && <FinalVentureArtifact />}
       {currentStage === 'strategy' && <ContinuousSignalFeed />}
+      {currentStage === 'activity' && <ActivityLogView />}
       </Suspense>
     </main>
   );
@@ -124,21 +136,32 @@ const MainContent: React.FC = () => {
 
 const AppLayout: React.FC = () => {
   const { currentStage } = useVenture();
+  const [navOpen, setNavOpen] = useState(false);
+  const closeNav = useCallback(() => setNavOpen(false), []);
   usePrefetchViews();
   useStageRouting();
 
   return (
-    <div className="relative min-h-screen font-sans text-slate-900 dark:text-white bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] transition-colors duration-300 overflow-x-hidden">
+    <div className="relative min-h-screen font-sans text-ink bg-canvas transition-colors duration-300 overflow-x-clip">
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      <AmbientGlow />
-      <FlowingLinesBackground />
-      <FloatingNavBar />
-      <VentureModuleNav />
-      <MainContent />
+      {isModuleStage(currentStage) ? (
+        <>
+          <VentureModuleNav sheetOpen={navOpen} onCloseSheet={closeNav} />
+          <div className="lg:pl-64 print:pl-0">
+            <WorkspaceTopBar onOpenNav={() => setNavOpen(true)} />
+            <MainContent />
+          </div>
+        </>
+      ) : (
+        <>
+          <FloatingNavBar />
+          <MainContent />
+        </>
+      )}
       <Suspense fallback={null}>
-        {currentStage !== 'opening' && currentStage !== 'input-1' && <CofounderDrawer />}
+        {currentStage !== 'opening' && currentStage !== 'input-1' && <NovaPanel />}
         <AccountSettingsModal />
       </Suspense>
       <AuthModal />

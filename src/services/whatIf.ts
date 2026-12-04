@@ -9,7 +9,7 @@
  */
 export function parseMoney(text: unknown): number {
   const s = String(text ?? '').replace(/,/g, '');
-  const m = s.match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|l\b|crores?|cr\b|k\b|m\b|mn\b|million|bn\b|billion)?/i);
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|l\b|crores?|cr\b|thousand|k\b|m\b|mn\b|million|bn\b|billion)?/i);
   if (!m) return 0;
   const n = Number(m[1]);
   const unit = (m[2] || '').toLowerCase();
@@ -17,7 +17,7 @@ export function parseMoney(text: unknown): number {
     ? 1e5
     : /^(crore|cr)/.test(unit)
     ? 1e7
-    : unit === 'k'
+    : unit === 'k' || unit === 'thousand'
     ? 1e3
     : /^(m$|mn|million)/.test(unit)
     ? 1e6

@@ -1,13 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" class="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Genesis — Venture Intelligence Platform</title>
     <meta name="description" content="Turn a business idea into a full venture plan: market size, competitors, a 12–24 month cash forecast, an 11-area risk survey and a 90-day launch roadmap." />
-    <meta name="theme-color" content="#050505" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#F4F5F0" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Apply the saved theme before first paint so the page never flashes the wrong one. -->
+    <script>try{document.documentElement.className=localStorage.getItem('genesis_theme')==='dark'?'dark':'light'}catch(e){}</script>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <!-- Link previews (Slack, WhatsApp, LinkedIn, X). The production server makes og:image absolute using APP_PUBLIC_URL. -->
@@ -23,12 +25,12 @@
     <meta name="twitter:description" content="Market, competitors, cash forecast, risks and a 90-day launch roadmap, built from one conversation." />
     <meta name="twitter:image" content="/og-image.png" />
 
-    <!-- Google Fonts Inter -->
+    <!-- Public Sans for the interface, Source Serif 4 for headings and the venture brief. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400..700;1,400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap" rel="stylesheet">
   </head>
-  <body class="bg-[#05070B] text-[#F5F7FA] antialiased selection:bg-[#2563EB] selection:text-white min-h-screen font-sans transition-colors duration-300">
+  <body class="bg-canvas text-ink antialiased min-h-screen font-sans transition-colors duration-300">
     <div id="root"></div>
     <noscript>Genesis needs JavaScript to run. Please enable it and reload the page.</noscript>
     <script type="module" src="/src/main.tsx"></script>

@@ -3,9 +3,9 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { Toast, dismissToast, subscribeToasts } from '../../services/toast';
 
 const STYLES: Record<Toast['kind'], { icon: React.FC<{ className?: string }>; tone: string }> = {
-  error: { icon: AlertCircle, tone: 'border-red-500/30 text-red-300 light:text-red-700' },
-  success: { icon: CheckCircle2, tone: 'border-emerald-500/30 text-emerald-300 light:text-emerald-700' },
-  info: { icon: Info, tone: 'border-[#B8A7FF]/30 text-[#D9D0FF] light:text-[#304B32]' }
+  error: { icon: AlertCircle, tone: 'border-negative/30 text-negative' },
+  success: { icon: CheckCircle2, tone: 'border-positive/30 text-positive' },
+  info: { icon: Info, tone: 'border-brand/30 text-brand' }
 };
 
 export const Toaster: React.FC = () => {
@@ -26,7 +26,7 @@ export const Toaster: React.FC = () => {
         return (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border bg-[#0B0B0D]/95 light:bg-[#FFF9EE] shadow-2xl backdrop-blur-xl font-mono text-sm leading-relaxed animate-in fade-in slide-in-from-top-2 duration-200 ${tone}`}
+            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border bg-surface/95 shadow-2xl backdrop-blur-xl text-sm leading-relaxed animate-in fade-in slide-in-from-top-2 duration-200 ${tone}`}
           >
             <Icon className="w-4 h-4 shrink-0 mt-0.5" />
             <span className="flex-1">{t.message}</span>
@@ -37,7 +37,7 @@ export const Toaster: React.FC = () => {
                   t.action!.onClick();
                   dismissToast(t.id);
                 }}
-                className="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-white/10 hover:bg-white/20"
+                className="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold bg-ink/10 hover:bg-ink/20"
               >
                 {t.action.label}
               </button>

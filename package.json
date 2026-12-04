@@ -15,9 +15,7 @@
     "db:migrate": "node scripts/migrate-databases.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.117.3",
     "dompurify": "^3.5.1",
-    "framer-motion": "^11.0.8",
     "lucide-react": "^0.344.0",
     "marked": "^18.1.1",
     "react": "^18.2.0",

@@ -34,20 +34,20 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#050505] text-[#F5F5F5] font-mono flex flex-col items-center justify-center p-6 text-center">
-          <div className="max-w-md w-full p-8 rounded-3xl bg-[#0B0B0D] border border-red-500/30 shadow-2xl space-y-6">
-            <div className="w-14 h-14 mx-auto rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400">
+        <div className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center p-6 text-center">
+          <div className="max-w-md w-full p-8 rounded-3xl bg-surface border border-negative/30 shadow-2xl space-y-6">
+            <div className="w-14 h-14 mx-auto rounded-full bg-negative/10 border border-negative/20 flex items-center justify-center text-negative">
               <AlertTriangle className="w-7 h-7" />
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs uppercase tracking-widest text-red-400 font-bold">
-                Application State Recovery
+              <span className="text-xs text-negative font-bold">
+                Application state recovery
               </span>
-              <h2 className="text-xl font-bold text-white tracking-tight">
+              <h2 className="font-display text-xl font-bold text-ink tracking-tight">
                 Something went wrong
               </h2>
-              <p className="text-sm text-[#A7A7AD] leading-relaxed">
+              <p className="text-sm text-muted leading-relaxed">
                 {this.state.error?.message || 'An unexpected rendering error occurred. You can safely reset back to the Genesis workspace.'}
               </p>
             </div>
@@ -55,7 +55,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
                 onClick={this.handleReset}
-                className="flex-1 py-3 px-4 rounded-xl text-sm font-bold uppercase tracking-wider bg-[#B8A7FF] text-black hover:bg-[#c9bcff] transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-3 px-4 rounded-xl text-sm font-bold bg-brand text-on-brand hover:bg-brand-hover transition-all flex items-center justify-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
                 Reload Genesis
@@ -65,7 +65,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   window.location.hash = '';
                   this.setState({ hasError: false, error: null, errorInfo: null });
                 }}
-                className="py-3 px-4 rounded-xl text-sm font-medium text-[#A7A7AD] bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center justify-center gap-2"
+                className="py-3 px-4 rounded-xl text-sm font-medium text-muted bg-ink/5 hover:bg-ink/10 border border-ink/10 transition-colors flex items-center justify-center gap-2"
               >
                 <Home className="w-4 h-4" />
                 Retry

@@ -4,6 +4,7 @@ import { ventureToMarkdown, ventureFileName } from '../../src/services/exportVen
 import { chargeAmountInr, VENTURE_OS_PLANS } from '../../src/data/ventureOsCatalog';
 import { initialMockVentureState } from '../../src/data/mockVentureData';
 import { ventureDisplayName, workingTitle } from '../../src/services/ventureName';
+import { barLengths, leadingAmount } from '../../src/services/amount';
 
 describe('parseMoney', () => {
   it.each([
@@ -111,5 +112,31 @@ describe('ventureDisplayName', () => {
   it('falls back when nothing describes the venture', () => {
     expect(ventureDisplayName({ name: '' })).toBe('Untitled Venture');
     expect(ventureDisplayName(undefined, '')).toBe('');
+  });
+});
+
+describe('barLengths', () => {
+  it('scales amounts to the largest, across units', () => {
+    expect(barLengths(['₹420 Cr', '₹1,200 Cr', '₹4,200 Cr'], [35, 60, 88]).map(Math.round)).toEqual([10, 29, 100]);
+    expect(barLengths(['₹50 Lakhs', '₹1 Cr'], [0, 0])).toEqual([50, 100]);
+  });
+
+  it("falls back to the AI's percentages when an amount has no number", () => {
+    expect(barLengths(['₹4,50,000 / mo', 'TBD'], [72, 150])).toEqual([72, 100]);
+    expect(barLengths([], [])).toEqual([]);
+  });
+});
+
+describe('leadingAmount', () => {
+  it.each([
+    ['₹15 Lakhs Seed Capital', '₹15 Lakhs'],
+    ['+₹1,40,000 / mo', '+₹1,40,000'],
+    ['₹1.25L / mo (Pre-Break-Even)', '₹1.25L'],
+    ['₹28,500 Cr', '₹28,500 Cr'],
+    ['$2.5B', '$2.5B'],
+    ['Custom Seed', 'Custom Seed'],
+    ['', '']
+  ])('%s -> %s', (text, expected) => {
+    expect(leadingAmount(text)).toBe(expected);
   });
 });

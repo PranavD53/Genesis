@@ -93,14 +93,19 @@ export async function fetchDecryptedProfile(userId: string, fallbackName = ''): 
 
 // ------------------------------------------------------------------ audit log
 
+/**
+ * Adds a line to the founder's activity log. `metadata` is stored as is, so keep free text and amounts out of it;
+ * `text` (what the line says) is stored encrypted, and isn't kept on this device when the server can't be reached.
+ */
 export async function logAuditEvent(
   userId: string | undefined,
   action: string,
-  metadata: Record<string, unknown> = {}
+  metadata: Record<string, unknown> = {},
+  text = ''
 ): Promise<void> {
   if (!userId) return;
   try {
-    await apiFetch('/api/data/audit', { body: { action, metadata } });
+    await apiFetch('/api/data/audit', { body: { action, metadata, ...(text ? { text } : {}) } });
   } catch {
     const key = `genesis_audit_${userId}`;
     const existing = readLocal<unknown[]>(key, []);

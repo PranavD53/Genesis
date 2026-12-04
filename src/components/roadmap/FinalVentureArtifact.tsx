@@ -1,24 +1,30 @@
 import React, { useState } from 'react';
 import { useVenture } from '../../context/VentureContext';
-import { GlassPanel } from '../ui/GlassPanel';
-import { Printer, SlidersHorizontal, ArrowRight, CheckCircle2, Circle, FileDown, Link2 } from 'lucide-react';
+import { Printer, SlidersHorizontal, ArrowRight, FileDown, Link2 } from 'lucide-react';
 import { ventureToMarkdown, downloadTextFile, ventureFileName } from '../../services/exportVenture';
 import { isUuid } from '../../services/dataService';
 import { useAuth } from '../../context/AuthContext';
+import { useDialog } from '../../hooks/useDialog';
 import { track } from '../../services/metrics';
 import { toast } from '../../services/toast';
 import { ShareVentureDialog } from './ShareVentureDialog';
 import { ventureDisplayName } from '../../services/ventureName';
 
+const sectionTitle = 'font-display text-2xl font-medium text-ink';
+const secondaryButton =
+  'min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-ink border border-ink/15 hover:bg-ink/5 transition-colors';
+
+/** The 90-day brief: set like an investor memo on screen and on paper. */
 export const FinalVentureArtifact: React.FC = () => {
   const { venture, refineContext, setStage, toggleWeeklyMilestone } = useVenture();
-  const derived = venture.derivedInsights || {} as any;
+  const derived = venture.derivedInsights || ({} as any);
   const [showRefinementModal, setShowRefinementModal] = useState(false);
   const [refineField, setRefineField] = useState('Target Customers');
   const [refineVal, setRefineVal] = useState('');
   const [showShare, setShowShare] = useState(false);
   const { user } = useAuth();
   const cloudId = user && isUuid((venture as any).id) ? ((venture as any).id as string) : null;
+  const refineRef = useDialog<HTMLDivElement>(showRefinementModal, () => setShowRefinementModal(false));
 
   const exportMarkdown = () => {
     downloadTextFile(ventureFileName(venture, 'md'), ventureToMarkdown(venture));
@@ -33,41 +39,62 @@ export const FinalVentureArtifact: React.FC = () => {
   };
 
   const isDefaultDemo = venture.isDemoMode;
+  const details = venture.startupDetails;
+  const finance = venture.financialProfile;
 
   const roadmapSteps = [
     {
-      num: '01',
-      title: 'VALIDATE',
+      title: 'Validate',
       action: isDefaultDemo
         ? 'WhatsApp daily prep alert pilot with 10 venues'
         : `Pilot core value proposition with initial ${venture.targetCustomers?.primarySegment || 'target customers'}`,
       timeline: 'Month 1-3'
     },
     {
-      num: '02',
-      title: 'PILOT',
+      title: 'Pilot',
       action: isDefaultDemo
         ? 'Prove ₹25,000 monthly food savings per venue'
         : `Demonstrate quantifiable ROI: ${venture.solution.valueProposition || 'measured efficiency gains'}`,
       timeline: 'Month 4-6'
     },
     {
-      num: '03',
-      title: 'INTEGRATE',
+      title: 'Integrate',
       action: isDefaultDemo
         ? 'Petpooja & UrbanPiper POS webhook connectors'
         : `Automate core workflow connectors: ${venture.problem.currentWorkarounds ? `replace ${venture.problem.currentWorkarounds}` : 'seamless integration'}`,
       timeline: 'Month 7-9'
     },
     {
-      num: '04',
-      title: 'EXPAND',
+      title: 'Expand',
       action: isDefaultDemo
         ? 'Scale to 100 paying venues across Tier-1 hubs'
-        : `Scale to ${venture.financialProfile.baseVenueTarget || 100} paying customers across primary market`,
+        : `Scale to ${finance.baseVenueTarget || 100} paying customers across primary market`,
       timeline: 'Month 10-14'
     }
   ];
+
+  // Only what the venture actually says: no invented placeholders in a document people forward.
+  const masthead: Array<[string, string | undefined]> = [
+    ['Sector', details.industry],
+    ['Stage', details.stage],
+    ['Location', details.location],
+    ['Horizon', details.duration || finance?.durationHorizon],
+    ['Dated', new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })]
+  ];
+
+  const glance: Array<[string, string | undefined]> = [
+    ['The idea', details.idea || venture.solution.proposedSolution],
+    ['Scope', details.scope],
+    ['Capital required', finance?.capitalRequired || details.initialBudget],
+    ['Monthly net profit at scale', finance?.profitProjection?.monthlyNetProfit],
+    ['Funding route', finance?.fundingOptions?.[0]?.providers],
+    ['Where to launch', venture.marketAnalysis?.recommendedLocations?.[0]?.place || details.location],
+    ['Marketing hook', venture.businessModel?.marketingStrategy?.primaryHook || venture.solution.valueProposition]
+  ];
+
+  const weeks = venture.weeklyRoadmap ?? [];
+  const weeksDone = weeks.filter(w => w.completed).length;
+  const nextActions: string[] = derived.nextActions ?? [];
 
   const handleRefineSubmit = async () => {
     if (refineVal) {
@@ -78,304 +105,254 @@ export const FinalVentureArtifact: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-20 px-4 sm:px-6 print:pt-4 print:pb-4 print:min-h-0 print:px-0 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-      <div className="w-full max-w-6xl mx-auto space-y-12 print:space-y-6 text-left">
-        
-        {/* PRINT ONLY: Executive Document Header */}
-        <div className="hidden print:block border-b-2 border-gray-900 pb-4 mb-4">
-          <div className="flex justify-between items-end">
+    <div className="w-full pt-10 pb-24 px-4 sm:px-6 lg:px-10 print:p-0 text-ink">
+      <article className="max-w-5xl mx-auto space-y-14 print:space-y-8">
+        {/* Masthead: a div, because print CSS hides every <header> (app chrome). */}
+        <div className="space-y-6">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-start justify-between gap-4">
             <div>
-              <div className="text-sm uppercase tracking-widest text-indigo-700 font-bold">
-                GENESIS VENTURE INTELLIGENCE BRIEF
-              </div>
-              <h1 className="text-2xl font-bold text-gray-900 mt-1">
-                {ventureDisplayName(venture.startupDetails, 'Executive Venture Strategy')}
+              <p className="text-sm font-semibold text-brand">90-day brief</p>
+              <h1 className="mt-2 font-display text-4xl sm:text-5xl font-medium tracking-tight leading-[1.1] print:text-3xl">
+                {ventureDisplayName(details, 'Venture brief')}
               </h1>
-              <div className="text-sm text-gray-600 mt-0.5">
-                Sector: {venture.startupDetails.industry || 'B2B SaaS / Technology'} • Stage: {venture.startupDetails.stage || 'Concept'}
-              </div>
             </div>
-            <div className="text-right text-sm text-gray-500">
-              <span>Date: {new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
-              <div className="text-xs text-gray-400">Confidential Founder Brief</div>
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <button type="button" onClick={() => setShowRefinementModal(true)} className={secondaryButton}>
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+                Refine context
+              </button>
+              <button type="button" onClick={exportMarkdown} className={secondaryButton}>
+                <FileDown className="w-4 h-4" aria-hidden="true" />
+                Markdown
+              </button>
+              <button type="button" onClick={() => setShowShare(true)} className={secondaryButton}>
+                <Link2 className="w-4 h-4" aria-hidden="true" />
+                Share link
+              </button>
+              <button
+                type="button"
+                onClick={exportPdf}
+                className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-brand text-on-brand hover:bg-brand-hover transition-colors"
+              >
+                <Printer className="w-4 h-4" aria-hidden="true" />
+                Print / save PDF
+              </button>
             </div>
           </div>
+          <dl className="flex flex-wrap gap-x-8 gap-y-3 border-y border-ink/10 py-4 text-sm">
+            {masthead
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="text-ink font-medium">{value}</dd>
+                </div>
+              ))}
+          </dl>
         </div>
 
-        {/* Stage Header & Actions */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 dark:border-white/10 light:border-[#E6D9C4] pb-6 print:pb-3">
-          <div className="space-y-1">
-            <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] print:text-indigo-700">
-              STAGE 07 / EXECUTION ROADMAP ARTIFACT
-            </span>
-            <h1 className="text-3xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] print:text-gray-900 print:text-2xl">
-              WHAT TO DO NEXT.
-            </h1>
-          </div>
+        {/* At a glance */}
+        <section aria-labelledby="brief-glance" className="break-inside-avoid">
+          <h2 id="brief-glance" className={sectionTitle}>At a glance</h2>
+          <dl className="mt-5 divide-y divide-ink/10 border-y border-ink/10">
+            {glance
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label} className="grid sm:grid-cols-[14rem_minmax(0,1fr)] gap-1 sm:gap-6 py-3">
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="text-body leading-relaxed max-w-[68ch]">{value}</dd>
+                </div>
+              ))}
+          </dl>
+        </section>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 print:hidden">
-            <button
-              onClick={() => setShowRefinementModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-mono font-medium bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35]" />
-              Refine Context
-            </button>
-
-            <button
-              type="button"
-              onClick={exportMarkdown}
-              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-mono font-medium bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]"
-            >
-              <FileDown className="w-3.5 h-3.5 text-[#B8A7FF] light:text-[#D6AA35]" aria-hidden="true" />
-              Markdown
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowShare(true)}
-              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-mono font-medium bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 light:border-[#E6D9C4] text-[#A7A7AD] light:text-[#58724A] hover:text-[#F5F5F5]"
-            >
-              <Link2 className="w-3.5 h-3.5 text-[#B8A7FF] light:text-[#D6AA35]" aria-hidden="true" />
-              Share link
-            </button>
-
-            <button
-              type="button"
-              onClick={exportPdf}
-              className="min-h-[40px] inline-flex items-center gap-2 px-5 py-2 rounded-full text-sm font-mono font-medium uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
-            >
-              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-              Print / Save PDF
-            </button>
-          </div>
-        </div>
-
-        {/* EXECUTIVE VENTURE DOSSIER SNAPSHOT (Included in Print & Screen) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-sm break-inside-avoid">
-          <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE]/80 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-1.5">
-            <span className="text-xs uppercase text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] block font-bold">
-              CORE IDEA & SCOPE
-            </span>
-            <p className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] font-medium leading-snug">
-              {venture.startupDetails.idea || venture.solution.proposedSolution}
-            </p>
-            <p className="text-sm text-[#A7A7AD]">
-              Scope: {venture.startupDetails.scope || 'Regional Pilot to Scale'} • Horizon: {venture.startupDetails.duration || venture.financialProfile?.durationHorizon || '18 Months'}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE]/80 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-1.5">
-            <span className="text-xs uppercase text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] block font-bold">
-              BUDGET, FINANCE & PROFIT
-            </span>
-            <p className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] font-medium leading-snug">
-              Budget: {venture.financialProfile?.capitalRequired || venture.startupDetails.initialBudget || 'Calculated'} • Net Profit: {venture.financialProfile?.profitProjection?.monthlyNetProfit || 'Positive at Scale'}
-            </p>
-            <p className="text-sm text-[#A7A7AD]">
-              Primary Finance: {venture.financialProfile?.fundingOptions?.[0]?.providers || 'Loans / Grants / Seed Equity'}
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE]/80 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-1.5">
-            <span className="text-xs uppercase text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] block font-bold">
-              TOP LAUNCH LOCATION & ACQUISITION
-            </span>
-            <p className="text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] font-medium leading-snug">
-              {venture.marketAnalysis?.recommendedLocations?.[0]?.place || venture.startupDetails.location || 'Target Hub'}
-            </p>
-            <p className="text-sm text-[#A7A7AD]">
-              Ad Hook: {venture.businessModel?.marketingStrategy?.primaryHook || venture.solution.valueProposition}
-            </p>
-          </div>
-        </div>
-
-        {/* CONTINUOUS ROADMAP (01 VALIDATE -> 02 PILOT -> 03 INTEGRATE -> 04 EXPAND) */}
-        <div className="space-y-4">
-          <span className="text-xs font-mono uppercase tracking-widest text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270] block">
-            4-PHASE STRATEGIC EXECUTION PATHWAY
-          </span>
-
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 font-mono">
+        {/* The path: a true sequence, so it is numbered. */}
+        <section aria-labelledby="brief-path" className="break-inside-avoid">
+          <h2 id="brief-path" className={sectionTitle}>The path to scale</h2>
+          <ol className="mt-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8">
             {roadmapSteps.map((step, idx) => (
-              <div key={idx} className="p-5 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE]/80 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-3 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between text-xs text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] mb-1">
-                    <span>PHASE {step.num}</span>
-                    <span>{step.timeline}</span>
-                  </div>
-                  <span className="text-sm font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] uppercase block">{step.title}</span>
-                  <p className="text-sm text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A] leading-relaxed mt-2">{step.action}</p>
-                </div>
-              </div>
+              <li key={step.title} className="border-t-2 border-brand pt-4">
+                <p className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="font-display text-xl font-medium text-ink">
+                    {idx + 1}. {step.title}
+                  </span>
+                  <span className="text-muted whitespace-nowrap">{step.timeline}</span>
+                </p>
+                <p className="mt-2 text-sm text-body leading-relaxed">{step.action}</p>
+              </li>
             ))}
-          </div>
-        </div>
+          </ol>
+        </section>
 
-        {/* 90-DAY WEEKLY ACTION PLAN & 8-STAGE PRACTICAL SEQUENCE */}
-        {venture.weeklyRoadmap && venture.weeklyRoadmap.length > 0 && (
-          <div className="space-y-4 font-mono">
-            <span className="text-xs uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] font-bold block">
-              90-DAY OPERATING LAUNCH ROADMAP (WEEK-BY-WEEK EXECUTION)
-            </span>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-              {venture.weeklyRoadmap.map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => toggleWeeklyMilestone(item.id)}
-                  className={`p-4 rounded-xl border text-left flex items-start gap-3 transition-all break-inside-avoid ${
-                    item.completed
-                      ? 'bg-emerald-500/10 border-emerald-500/30 opacity-80'
-                      : 'bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border-white/10 dark:border-white/10 light:border-[#E6D9C4]'
-                  }`}
-                >
-                  {item.completed ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5 print:hidden" />
-                  ) : (
-                    <Circle className="w-4 h-4 text-[#A7A7AD] shrink-0 mt-0.5 print:hidden" />
-                  )}
-                  <div className="space-y-1 flex-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15]">
-                        {item.week} • {item.phase}
-                      </span>
-                      <span className="text-[#A7A7AD]">Target: {item.outcome}</span>
-                    </div>
-                    <p className={`leading-relaxed ${item.completed ? 'line-through text-[#A7A7AD]' : 'text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]'}`}>
-                      {item.action}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {venture.longTermSequence && venture.longTermSequence.length > 0 && (
-          <div className="space-y-4 font-mono">
-            <span className="text-xs uppercase tracking-widest text-[#A7A7AD] block">
-              8-STAGE PRACTICAL LONG-TERM SEQUENCE (VALIDATE → SCALE CAREFULLY)
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-              {venture.longTermSequence.map(seq => (
+        {/* Week by week */}
+        {weeks.length > 0 && (
+          <section aria-labelledby="brief-weeks">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 id="brief-weeks" className={sectionTitle}>Week by week</h2>
+              <div className="w-full sm:w-64">
+                <p className="flex justify-between text-sm">
+                  <span className="text-muted">Done</span>
+                  <span className="font-medium text-ink">
+                    {weeksDone} of {weeks.length}
+                  </span>
+                </p>
                 <div
-                  key={seq.stepNumber}
-                  className="p-4 rounded-2xl bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-1.5 break-inside-avoid"
+                  role="meter"
+                  aria-label="Weekly milestones done"
+                  aria-valuemin={0}
+                  aria-valuemax={weeks.length}
+                  aria-valuenow={weeksDone}
+                  className="mt-1.5 h-1.5 rounded-full bg-ink/10 overflow-hidden"
                 >
-                  <div className="flex items-center justify-between text-xs text-[#B8A7FF]">
-                    <span>0{seq.stepNumber}. {seq.phase.toUpperCase()}</span>
-                    <span>{seq.timeline}</span>
-                  </div>
-                  <div className="font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-                    {seq.objective}
-                  </div>
-                  <div className="text-xs text-[#A7A7AD]">Output: {seq.keyDeliverable}</div>
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${(weeksDone / weeks.length) * 100}%` }} />
                 </div>
+              </div>
+            </div>
+            <ul className="mt-5 divide-y divide-ink/10 border-y border-ink/10">
+              {weeks.map(item => (
+                <li key={item.id} className="break-inside-avoid">
+                  <label className="grid grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_9rem_minmax(0,1fr)_14rem] gap-x-4 gap-y-1 py-3.5 cursor-pointer print:cursor-auto">
+                    <input
+                      type="checkbox"
+                      checked={!!item.completed}
+                      onChange={() => toggleWeeklyMilestone(item.id)}
+                      className="mt-1 w-4 h-4 accent-[rgb(var(--brand))] print:invisible"
+                    />
+                    <span className="text-sm text-muted sm:pt-0.5">
+                      <span className="font-medium text-ink">{item.week}</span>
+                      <span className="block">{item.phase}</span>
+                    </span>
+                    <span
+                      className={`col-start-2 sm:col-start-auto leading-relaxed ${item.completed ? 'line-through text-muted' : 'text-body'}`}
+                    >
+                      {item.action}
+                    </span>
+                    <span className="col-start-2 sm:col-start-auto text-sm text-muted sm:pt-0.5">{item.outcome}</span>
+                  </label>
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          </section>
         )}
 
-        {/* IMMEDIATE FOUNDER ACTION ITEMS (Clean Vertical List) */}
-        <div className="space-y-4 font-mono">
-          <div className="flex items-center justify-between">
-            <span className="text-xs uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35]">
-              IMMEDIATE FOUNDER ACTION ITEMS
-            </span>
-            <span className="text-xs text-[#A7A7AD]">PRIORITY FOCUS</span>
-          </div>
-
-          <div className="space-y-3">
-            {derived.nextActions.map((act, idx) => (
-              <div key={idx} className="flex items-center gap-3 p-4 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-sm font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-                <ArrowRight className="w-4 h-4 text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] shrink-0" />
-                <span>{act}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* BOTTOM NAVIGATION / START AGAIN */}
-        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4] print:hidden">
-          <span className="text-sm font-mono text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#7D9270]">
-            Complete Venture Intelligence Workflow Finished
-          </span>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setStage('strategy')}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] hover:scale-105 transition-all shadow-md"
-            >
-              CONTINUOUS SIGNALS
-              <ArrowRight className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={() => setStage('opening')}
-              className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
-            >
-              RETURN TO LANDING PAGE
-            </button>
-          </div>
-        </div>
-
-        {/* Refinement Modal */}
-        {showRefinementModal && (
-          <div className="fixed inset-0 z-50 bg-[#050505]/90 dark:bg-[#050505]/90 light:bg-[#F7F1E5]/90 backdrop-blur-md flex items-center justify-center p-4 print:hidden">
-            <div className="w-full max-w-md bg-[#0B0B0D] dark:bg-[#0B0B0D] light:bg-[#FFF9EE] rounded-2xl p-6 border border-white/10 dark:border-white/10 light:border-[#E6D9C4] shadow-2xl space-y-4">
-              <h3 className="text-base font-medium text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">Refine Venture Context</h3>
-              <p className="text-sm text-[#A7A7AD]">
-                Modify any attribute. Genesis will recalibrate downstream derived insights automatically.
-              </p>
-
-              <div>
-                <label className="block text-sm font-mono text-[#A7A7AD] mb-1">Dimension to Refine</label>
-                <select
-                  value={refineField}
-                  onChange={e => setRefineField(e.target.value)}
-                  className="w-full p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border border-white/10 text-sm font-mono text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]"
-                >
-                  <option value="Target Customers">Target Customer Segment</option>
-                  <option value="Problem Statement">Problem Statement</option>
-                  <option value="Value Proposition">Value Proposition</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-mono text-[#A7A7AD] mb-1">New Context Update</label>
-                <textarea
-                  rows={3}
-                  value={refineVal}
-                  onChange={e => setRefineVal(e.target.value)}
-                  placeholder="Enter updated detail..."
-                  className="w-full p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border border-white/10 text-sm font-mono text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] focus:outline-none"
-                />
-              </div>
-
-              <div className="flex gap-2 justify-end pt-2">
-                <button
-                  onClick={() => setShowRefinementModal(false)}
-                  className="px-4 py-2 rounded-xl text-sm font-mono text-[#A7A7AD]"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleRefineSubmit}
-                  className="px-4 py-2 rounded-xl text-sm font-mono font-medium bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32]"
-                >
-                  Trigger Recalibration
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* Long-term sequence */}
+        {venture.longTermSequence && venture.longTermSequence.length > 0 && (
+          <section aria-labelledby="brief-sequence" className="break-inside-avoid">
+            <h2 id="brief-sequence" className={sectionTitle}>Beyond 90 days</h2>
+            <ol className="mt-5 divide-y divide-ink/10 border-y border-ink/10">
+              {venture.longTermSequence.map(seq => (
+                <li key={seq.stepNumber} className="grid sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,16rem)] gap-x-6 gap-y-1 py-3.5">
+                  <span className="text-sm text-muted">
+                    <span className="font-medium text-ink">
+                      {seq.stepNumber}. {seq.phase}
+                    </span>
+                    <span className="block">{seq.timeline}</span>
+                  </span>
+                  <span className="text-body leading-relaxed">{seq.objective}</span>
+                  <span className="text-sm text-muted">Output: {seq.keyDeliverable}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
 
-      </div>
+        {/* Do this week */}
+        {nextActions.length > 0 && (
+          <section aria-labelledby="brief-actions" className="break-inside-avoid">
+            <h2 id="brief-actions" className={sectionTitle}>Do this week</h2>
+            <ol className="mt-5 space-y-3 list-decimal pl-6 marker:text-faint font-display text-lg text-ink max-w-[68ch]">
+              {nextActions.map(act => (
+                <li key={act} className="pl-1 leading-snug">
+                  {act}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        <footer className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 pt-8 border-t border-ink/10 print:hidden">
+          <p className="text-sm text-muted">Signals keep this brief current as the market moves.</p>
+          <button
+            type="button"
+            onClick={() => setStage('strategy')}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-brand text-on-brand hover:bg-brand-hover transition-colors"
+          >
+            Open live alerts
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </footer>
+        <p className="hidden print:block text-xs text-muted">Prepared with Genesis. Confidential founder brief.</p>
+      </article>
+
+      {showRefinementModal && (
+        <div className="fixed inset-0 z-50 bg-canvas/90 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
+          <div
+            ref={refineRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="refine-title"
+            tabIndex={-1}
+            className="w-full max-w-md bg-surface rounded-2xl p-6 border border-ink/10 shadow-lg shadow-ink/10 space-y-4"
+          >
+            <h2 id="refine-title" className="font-display text-xl font-medium text-ink">
+              Refine venture context
+            </h2>
+            <p className="text-sm text-muted">Change one detail. Genesis recalculates everything that depends on it.</p>
+
+            <div>
+              <label htmlFor="refine-field" className="block text-sm text-muted mb-1">
+                Detail to change
+              </label>
+              <select
+                id="refine-field"
+                value={refineField}
+                onChange={e => setRefineField(e.target.value)}
+                className="w-full p-3 rounded-lg bg-canvas border border-ink/15 text-sm text-ink"
+              >
+                <option value="Target Customers">Target customer segment</option>
+                <option value="Problem Statement">Problem statement</option>
+                <option value="Value Proposition">Value proposition</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="refine-value" className="block text-sm text-muted mb-1">
+                New value
+              </label>
+              <textarea
+                id="refine-value"
+                rows={3}
+                value={refineVal}
+                onChange={e => setRefineVal(e.target.value)}
+                placeholder="Enter the updated detail"
+                className="w-full p-3 rounded-lg bg-canvas border border-ink/15 text-sm text-ink"
+              />
+            </div>
+
+            <div className="flex gap-2 justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRefinementModal(false)}
+                className="px-4 py-2 rounded-lg text-sm font-semibold text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleRefineSubmit}
+                disabled={!refineVal}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-brand text-on-brand hover:bg-brand-hover disabled:opacity-50"
+              >
+                Update and recalculate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showShare && (
         <ShareVentureDialog
           ventureId={cloudId}
-          ventureName={ventureDisplayName(venture.startupDetails)}
+          ventureName={ventureDisplayName(details)}
           onClose={() => setShowShare(false)}
         />
       )}

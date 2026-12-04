@@ -73,7 +73,7 @@ export async function initiateRazorpayPayment(options: {
         name: options.prefillName || 'Founder',
         email: options.prefillEmail || ''
       },
-      theme: { color: '#B8A7FF' },
+      theme: { color: '#1F5C45' },
       handler: async (response: any) => {
         try {
           const verified = await apiFetch<{ verified: boolean; paymentId: string }>('/api/razorpay/verify', {

@@ -9,7 +9,10 @@ import {
   IntakeChatMessage,
   IntakeTurnResponse,
   VentureOperatingMetrics,
-  VentureSignal
+  VentureSignal,
+  CheckInPlan,
+  CheckInRecord,
+  MoneyDesk
 } from '../types/venture';
 import { initialMockVentureState, emptyVentureState } from '../data/mockVentureData';
 import {
@@ -28,6 +31,10 @@ import { StoredNotification } from '../services/dataService';
 import { useAuth } from './AuthContext';
 import { toast } from '../services/toast';
 import { track } from '../services/metrics';
+import { EMPTY_DESK, applyRepeats, mergeRazorpay, type MoneyEvent } from '../services/money';
+import { addCashAlert, fetchFindings, mergeFindings, mergeSignals, setWatch, type MonitorStatus } from '../services/monitor';
+import { addExpiryAlerts, listDocuments, type VaultDocument } from '../services/vault';
+import { apiFetch } from '../services/http';
 
 interface VentureContextType {
   venture: VentureState;
@@ -65,6 +72,12 @@ interface VentureContextType {
   /** Restores the version at `index` in versionHistory (0 = undo the last change). */
   restoreVersion: (index?: number) => void;
   refreshLiveSignals: (watchedTopics?: string[]) => Promise<VentureSignal[]>;
+  /** The server's daily check of the open venture; null while unknown, or when signed out. */
+  monitorStatus: MonitorStatus | null;
+  /** Turns the open venture's daily check on or off. */
+  setMonitoring: (on: boolean) => void;
+  /** Adds alerts for the open venture's documents that expire soon. */
+  addDocumentAlerts: (documents: VaultDocument[]) => void;
   acknowledgeSignal: (signalId: string) => void;
   markNotificationRead: (notificationId?: string) => void;
   toggleResourceAccount: (accountId: string) => void;
@@ -72,6 +85,12 @@ interface VentureContextType {
   updateOperatingMetrics: (patch: Partial<VentureOperatingMetrics>) => void;
   toggleWeeklyGoal: (goalId: string) => void;
   addWeeklyGoal: (title: string) => void;
+  /** Saves when Nova checks in with the founder. */
+  setCheckInPlan: (plan: CheckInPlan) => void;
+  /** Saves today's check-in. One per day: answering again replaces it. */
+  recordCheckIn: (record: CheckInRecord) => void;
+  /** Changes the money desk; `update` gets the desk as it is now, so quick changes don't undo each other. */
+  updateMoney: (update: (desk: MoneyDesk) => MoneyDesk) => void;
   bookExpertSession: (booking: { expertId: string; expertName: string; specialty: string; topic: string }) => void;
   resetVenture: (targetStage?: VentureEvolutionStage) => void;
   loadDemoVenture: () => void;
@@ -84,13 +103,9 @@ const INITIAL_INTAKE_MESSAGE: IntakeChatMessage = {
     'How can I help build your business? Describe your idea in a single prompt—no forms or checkboxes needed. I will extract what you share and ask any follow-up details required to map your full Venture Operating System.'
 };
 
-function getBusinessId(v: VentureState): string {
+/** The key a venture's server-side data (daily checks, documents) is kept under: its cloud id, or its name before that. */
+export function getBusinessId(v: VentureState): string {
   return (v as any).id || v.startupDetails.name || 'default';
-}
-
-function mergeSignals(existing: VentureSignal[] = [], fresh: VentureSignal[] = []): VentureSignal[] {
-  const seen = new Set(existing.map(s => (s.headline || '').toLowerCase()));
-  return [...fresh.filter(s => !seen.has((s.headline || '').toLowerCase())), ...existing];
 }
 
 function saveLocalBusinesses(userId: string, list: VentureState[]): void {
@@ -337,7 +352,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setVenture(prev => ({ ...prev, currentStage: stage }));
   };
 
-  const switchBusiness = (businessId: string, targetStage: VentureEvolutionStage = 'dna') => {
+  const switchBusiness = (businessId: string, targetStage: VentureEvolutionStage = 'overview') => {
     const found = businesses.find(b => getBusinessId(b) === businessId);
     if (!found) return;
     setActiveBusinessId(businessId);
@@ -542,7 +557,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
       );
       if (generation !== generationRef.current) return; // cancelled meanwhile
 
-      const finalized: VentureState = { ...updatedVenture, currentStage: 'dna' };
+      const finalized: VentureState = { ...updatedVenture, currentStage: 'overview' };
       clearDraft(user?.id);
       track('venture_built', { props: { signedIn: Boolean(user?.id) } });
       syncActiveVentureUpdate(finalized);
@@ -634,6 +649,10 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const markNotificationRead = (notificationId?: string) => {
+    // "Mark all" also covers the venture's live signals, which the alert feed lists alongside stored notifications.
+    if (!notificationId && (venture.signals || []).some(s => !s.acknowledged)) {
+      syncActiveVentureUpdate({ ...venture, signals: venture.signals.map(s => ({ ...s, acknowledged: true })) });
+    }
     setNotifications(prev =>
       prev.map(n => (!notificationId || n.id === notificationId ? { ...n, isRead: true } : n))
     );
@@ -700,6 +719,120 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
   };
 
+  const setCheckInPlan = (plan: CheckInPlan) => syncActiveVentureUpdate({ ...venture, checkInPlan: plan });
+
+  const recordCheckIn = (record: CheckInRecord) =>
+    syncActiveVentureUpdate({
+      ...venture,
+      // Kept in date order; the last 120 days are enough for the review and the history list.
+      checkIns: [...(venture.checkIns ?? []).filter(c => c.date !== record.date), record]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(-120)
+    });
+
+  const ventureRef = useRef(venture);
+  ventureRef.current = venture;
+  /** Changes the venture as it is now, so changes in a row, and timers that outlive a render, don't undo each other. */
+  const updateVenture = (update: (v: VentureState) => VentureState) => {
+    const latest = ventureRef.current;
+    const next = update(latest);
+    if (next === latest) return;
+    ventureRef.current = next;
+    syncActiveVentureUpdate(next);
+  };
+  const updateVentureRef = useRef(updateVenture);
+  updateVentureRef.current = updateVenture;
+  const updateMoney = (update: (desk: MoneyDesk) => MoneyDesk) =>
+    updateVenture(latest => {
+      const desk = latest.money ?? EMPTY_DESK;
+      const next = update(desk);
+      return next === desk ? latest : { ...latest, money: next };
+    });
+  const updateMoneyRef = useRef(updateMoney);
+  updateMoneyRef.current = updateMoney;
+
+  // Rent, salaries and other repeats log themselves once their day comes.
+  useEffect(() => {
+    if (venture.money?.repeats?.length) updateMoneyRef.current(desk => applyRepeats(desk, new Date()));
+  }, [venture.money]);
+
+  // While the money desk says cash is running low, an alert once a month.
+  useEffect(() => {
+    if (venture.money) updateVentureRef.current(v => addCashAlert(v, new Date()));
+  }, [venture.money]);
+
+  // The server checks a built venture every day, even when the founder is away. What it finds joins the alerts
+  // on opening, then every 5 minutes.
+  const [monitorStatus, setMonitorStatus] = useState<MonitorStatus | null>(null);
+  const monitorId = user?.id && venture.businessDNA?.isConstructed && !venture.isDemoMode ? getBusinessId(venture) : '';
+  const monitorOff = Boolean(venture.monitor?.off);
+  const { name, industry, location, idea, description } = venture.startupDetails;
+  useEffect(() => {
+    setMonitorStatus(null);
+    if (!monitorId) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const pull = () =>
+      fetchFindings(monitorId, ventureRef.current.monitor?.cursor ?? 0)
+        .then(({ findings, ...status }) => {
+          if (stopped) return;
+          setMonitorStatus(status);
+          updateVentureRef.current(v => (getBusinessId(v) === monitorId ? mergeFindings(v, findings) : v));
+        })
+        .catch(() => {}); // offline, or not set up on this server: the next pull tries again
+    setWatch(monitorId, ventureRef.current, monitorOff)
+      .then(status => !stopped && setMonitorStatus(status), () => {})
+      .then(() => {
+        if (stopped || monitorOff) return;
+        pull();
+        timer = setInterval(pull, 5 * 60_000);
+      });
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [monitorId, monitorOff, name, industry, location, idea, description]);
+
+  const setMonitoring = (on: boolean) =>
+    updateVenture(v => ({ ...v, monitor: { cursor: v.monitor?.cursor ?? 0, ...(on ? {} : { off: true }) } }));
+
+  // Documents in the venture's vault that expire soon join the alerts on opening. (Nova also emails before each renewal.)
+  useEffect(() => {
+    if (!monitorId) return;
+    let stopped = false;
+    listDocuments(monitorId)
+      .then(({ documents }) => {
+        if (!stopped) updateVentureRef.current(v => (getBusinessId(v) === monitorId ? addExpiryAlerts(v, documents, new Date()) : v));
+      })
+      .catch(() => {}); // offline, or no vault on this server
+    return () => {
+      stopped = true;
+    };
+  }, [monitorId]);
+
+  const addDocumentAlerts = (documents: VaultDocument[]) => updateVenture(v => addExpiryAlerts(v, documents, new Date()));
+
+  // Razorpay payments wait on the server until the desk picks them up: on opening, then every 5 minutes.
+  const hookId = venture.money?.razorpay?.hookId;
+  useEffect(() => {
+    if (!hookId || !user?.id) return;
+    let stopped = false;
+    const pull = () => {
+      const since = ventureRef.current.money?.razorpay?.cursor ?? 0;
+      apiFetch<{ events: MoneyEvent[] }>(`/api/money/inbox?hook=${hookId}&since=${since}`)
+        .then(({ events }) => {
+          if (!stopped && events.length > 0) updateMoneyRef.current(desk => mergeRazorpay(desk, hookId, events));
+        })
+        .catch(() => {}); // offline, or not set up on this server: the next pull tries again
+    };
+    pull();
+    const timer = setInterval(pull, 5 * 60_000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [hookId, user?.id]);
+
   const bookExpertSession = (booking: {
     expertId: string;
     expertName: string;
@@ -740,7 +873,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const loadDemoVenture = () => {
     const demo: VentureState = {
       ...initialMockVentureState,
-      currentStage: 'dna'
+      currentStage: 'overview'
     };
     (demo as any).id = `demo_${Date.now()}`;
     syncActiveVentureUpdate(demo);
@@ -793,6 +926,9 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
               return [] as VentureSignal[];
             }
           ),
+        monitorStatus,
+        setMonitoring,
+        addDocumentAlerts,
         acknowledgeSignal,
         markNotificationRead,
         toggleResourceAccount,
@@ -800,6 +936,9 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateOperatingMetrics,
         toggleWeeklyGoal,
         addWeeklyGoal,
+        setCheckInPlan,
+        recordCheckIn,
+        updateMoney,
         bookExpertSession,
         resetVenture,
         loadDemoVenture

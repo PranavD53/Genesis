@@ -76,39 +76,39 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
   ];
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Header */}
         <div className="space-y-3">
-          <span className="text-xs font-mono uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] block">
-            RESOURCES, ACCOUNTS CHECKLIST & LAUNCH KIT
+          <span className="text-xs text-brand block">
+            Resources, accounts checklist & launch kit
           </span>
-          <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
-            EVERY ACCOUNT, LEGAL FOUNDATION & ASSET TO LAUNCH CLEANLY
+          <h1 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-ink">
+            Every account, legal foundation & asset to launch cleanly
           </h1>
         </div>
 
         {/* 5 RESOURCE & INFRASTRUCTURE PILLARS */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 font-mono text-sm">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
           {pillars.map((pillar, idx) => {
             const Icon = pillar.icon;
             return (
               <div
                 key={idx}
-                className="p-5 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-3"
+                className="p-5 rounded-2xl bg-surface/80 border border-ink/10 space-y-3"
               >
-                <div className="flex items-center gap-2 text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15]">
+                <div className="flex items-center gap-2 text-brand">
                   <Icon className="w-4 h-4 shrink-0" />
-                  <h3 className="text-sm font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+                  <h3 className="text-sm font-bold text-ink">
                     {pillar.title}
                   </h3>
                 </div>
-                <p className="text-sm text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A] leading-relaxed">
+                <p className="text-sm text-muted leading-relaxed">
                   {pillar.detail}
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {pillar.items.map((tag, ti) => (
-                    <span key={ti} className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-xs text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]">
+                    <span key={ti} className="px-2 py-0.5 rounded bg-ink/5 border border-ink/10 text-xs text-body">
                       {tag}
                     </span>
                   ))}
@@ -119,17 +119,17 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
 
           {/* India Specific Support Card */}
           {kit?.indiaSupport?.isApplicable && (
-            <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
-              <div className="flex items-center gap-2 text-emerald-400">
+            <div className="p-5 rounded-2xl bg-positive/10 border border-positive/30 space-y-3">
+              <div className="flex items-center gap-2 text-positive">
                 <Flag className="w-4 h-4 shrink-0" />
-                <h3 className="text-sm font-bold">6. India Startup India & DPIIT Support</h3>
+                <h3 className="text-sm font-bold">6. India Startup India & DPIIT support</h3>
               </div>
-              <p className="text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32] leading-relaxed">
+              <p className="text-sm text-body leading-relaxed">
                 {kit.indiaSupport.dpiitGuidance}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {kit.indiaSupport.schemes.map((s, i) => (
-                  <span key={i} className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                  <span key={i} className="px-2 py-0.5 rounded bg-positive/20 text-positive text-xs font-bold">
                     {s}
                   </span>
                 ))}
@@ -139,26 +139,26 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
         </div>
 
         {/* INTERACTIVE COMPANY ACCOUNTS & ACCESS CHECKLIST */}
-        <GlassPanel padding="large" className="space-y-4 font-mono">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 dark:border-white/10 light:border-[#E6D9C4] pb-3">
+        <GlassPanel padding="large" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink/10 pb-3">
             <div>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#8C6D15]">
-                COMPANY ACCOUNTS & ACCESS CHECKLIST
+              <h2 className="text-sm font-bold text-brand">
+                Company accounts & access checklist
               </h2>
-              <p className="text-sm text-[#A7A7AD] mt-0.5">
+              <p className="text-sm text-muted mt-0.5">
                 Create all business accounts using a company email address—never personal Gmail—and store credentials in a password manager with 2FA.
               </p>
             </div>
             <div className="text-right shrink-0">
-              <span className="text-lg font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+              <span className="text-lg font-bold text-ink">
                 {completedCount}/{accounts.length} Setup ({completionPercent}%)
               </span>
             </div>
           </div>
 
-          <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-ink/10 rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] transition-all duration-300"
+              className="h-full bg-brand transition-all duration-300"
               style={{ width: `${completionPercent}%` }}
             />
           </div>
@@ -171,25 +171,25 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
                 onClick={() => toggleResourceAccount(acc.id)}
                 className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all ${
                   acc.completed
-                    ? 'bg-emerald-500/10 border-emerald-500/30 opacity-80'
-                    : 'bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] border-white/10 dark:border-white/10 light:border-[#E6D9C4] hover:border-[#B8A7FF]/40'
+                    ? 'bg-positive/10 border-positive/30 opacity-80'
+                    : 'bg-canvas border-ink/10 hover:border-brand/40'
                 }`}
               >
                 {acc.completed ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-4 h-4 text-positive shrink-0 mt-0.5" />
                 ) : (
-                  <Circle className="w-4 h-4 text-[#A7A7AD] shrink-0 mt-0.5" />
+                  <Circle className="w-4 h-4 text-muted shrink-0 mt-0.5" />
                 )}
                 <div className="space-y-1 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`text-sm font-bold ${acc.completed ? 'line-through text-[#A7A7AD]' : 'text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]'}`}>
+                    <span className={`text-sm font-bold ${acc.completed ? 'line-through text-muted' : 'text-ink'}`}>
                       {acc.accountName}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-white/10 text-[#A7A7AD] shrink-0">
+                    <span className="text-xs px-2 py-0.5 rounded bg-ink/10 text-muted shrink-0">
                       {acc.priority}
                     </span>
                   </div>
-                  <p className="text-sm text-[#A7A7AD] dark:text-[#A7A7AD] light:text-[#58724A]">
+                  <p className="text-sm text-muted">
                     {acc.purpose}
                   </p>
                 </div>
@@ -200,22 +200,22 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
 
         {/* LAUNCH KIT ARTIFACTS */}
         {kit && (
-          <div className="space-y-4 font-mono text-sm">
-            <span className="text-xs uppercase tracking-widest text-[#B8A7FF] dark:text-[#B8A7FF] light:text-[#D6AA35] font-bold flex items-center gap-1.5">
+          <div className="space-y-4 text-sm">
+            <span className="text-xs text-brand font-bold flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              READY-TO-USE VENTURE LAUNCH KIT
+              Ready-to-use venture launch kit
             </span>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Entity & Registration Checklist */}
-              <div className="p-5 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-3">
-                <span className="text-xs uppercase font-bold text-[#B8A7FF] block">
-                  RECOMMENDED ENTITY & INCORPORATION STEPS
+              <div className="p-5 rounded-2xl bg-surface/80 border border-ink/10 space-y-3">
+                <span className="text-xs font-bold text-brand block">
+                  Recommended entity & incorporation steps
                 </span>
-                <p className="text-sm font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+                <p className="text-sm font-bold text-ink">
                   {kit.recommendedEntity}
                 </p>
-                <ol className="list-decimal pl-4 space-y-1.5 text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32]">
+                <ol className="list-decimal pl-4 space-y-1.5 text-sm text-body">
                   {(kit.registrationSteps || []).map((s, i) => (
                     <li key={i}>{s}</li>
                   ))}
@@ -223,58 +223,58 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
               </div>
 
               {/* Website Copy & Sales Pitch */}
-              <div className="p-5 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-3">
+              <div className="p-5 rounded-2xl bg-surface/80 border border-ink/10 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs uppercase font-bold text-[#B8A7FF]">
-                    WEBSITE HERO & SALES PITCH
+                  <span className="text-xs font-bold text-brand">
+                    Website hero & sales pitch
                   </span>
                   <button
                     type="button"
                     onClick={() => copyText('hero', `${kit.websiteHeroCopy}\n\nPitch: ${kit.salesPitchOneLiner}`)}
-                    className="inline-flex items-center gap-1 text-xs text-[#B8A7FF] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
                   >
                     {copiedKey === 'hero' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     {copiedKey === 'hero' ? 'Copied' : 'Copy'}
                   </button>
                 </div>
-                <p className="text-sm font-bold text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32]">
+                <p className="text-sm font-bold text-ink">
                   “{kit.websiteHeroCopy}”
                 </p>
-                <p className="text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#58724A]">
+                <p className="text-sm text-body">
                   <strong>Brand Brief:</strong> {kit.brandBrief}
                 </p>
-                <p className="text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#58724A]">
+                <p className="text-sm text-body">
                   <strong>1-Liner Pitch:</strong> {kit.salesPitchOneLiner}
                 </p>
               </div>
 
               {/* Cold Outreach Email */}
-              <div className="p-5 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-2">
+              <div className="p-5 rounded-2xl bg-surface/80 border border-ink/10 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs uppercase font-bold text-[#B8A7FF]">
-                    FIRST-CUSTOMER OUTREACH TEMPLATE
+                  <span className="text-xs font-bold text-brand">
+                    First-customer outreach template
                   </span>
                   <button
                     type="button"
                     onClick={() => copyText('email', kit.coldOutreachTemplate)}
-                    className="inline-flex items-center gap-1 text-xs text-[#B8A7FF] hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-brand hover:underline"
                   >
                     {copiedKey === 'email' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                     {copiedKey === 'email' ? 'Copied' : 'Copy'}
                   </button>
                 </div>
-                <p className="p-3 rounded-xl bg-[#050505] dark:bg-[#050505] light:bg-[#F7F1E5] text-sm text-[#D1D1D6] dark:text-[#D1D1D6] light:text-[#304B32] leading-relaxed">
+                <p className="p-3 rounded-xl bg-canvas text-sm text-body leading-relaxed">
                   {kit.coldOutreachTemplate}
                 </p>
               </div>
 
               {/* Onboarding & Invoice/Contract Notes */}
-              <div className="p-5 rounded-2xl bg-[#0B0B0D]/80 dark:bg-[#0B0B0D]/80 light:bg-[#FFF9EE] border border-white/10 dark:border-white/10 light:border-[#E6D9C4] space-y-2">
-                <span className="text-xs uppercase font-bold text-[#B8A7FF] block">
-                  INVOICING, CONTRACTS & ONBOARDING FLOW
+              <div className="p-5 rounded-2xl bg-surface/80 border border-ink/10 space-y-2">
+                <span className="text-xs font-bold text-brand block">
+                  Invoicing, contracts & onboarding flow
                 </span>
-                <p className="text-sm text-[#A7A7AD] leading-relaxed">{kit.invoiceAndContractNotes}</p>
-                <ul className="list-disc pl-4 space-y-1 text-sm text-[#F5F5F5] dark:text-[#F5F5F5] light:text-[#304B32] pt-1">
+                <p className="text-sm text-muted leading-relaxed">{kit.invoiceAndContractNotes}</p>
+                <ul className="list-disc pl-4 space-y-1 text-sm text-ink pt-1">
                   {(kit.customerOnboardingFlow || []).map((f, i) => (
                     <li key={i}>{f}</li>
                   ))}
@@ -285,14 +285,14 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
         )}
 
         {/* BOTTOM NAVIGATION */}
-        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-white/10 dark:border-white/10 light:border-[#E6D9C4]">
-          <span className="text-sm font-mono text-[#A7A7AD]">Resources & Launch Kit Ready</span>
+        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-between items-stretch sm:items-center pt-8 border-t border-ink/10">
+          <span className="text-sm text-muted">Resources & launch kit ready</span>
 
           <button
             onClick={() => setStage('operate')}
-            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-mono font-medium tracking-wider uppercase bg-[#B8A7FF] dark:bg-[#B8A7FF] light:bg-[#D6AA35] text-[#050505] dark:text-[#050505] light:text-[#304B32] shadow-xl transition-all hover:scale-105"
+            className="inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full text-sm font-medium bg-brand text-on-brand shadow-xl transition-all hover:scale-105"
           >
-            OPEN LIVE OPERATING OS & EXPERT MARKETPLACE
+            Open live operating OS & expert marketplace
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

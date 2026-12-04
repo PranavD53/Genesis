@@ -14,7 +14,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem('genesis_theme');
     if (saved === 'dark' || saved === 'light') return saved;
-    return 'dark'; // Default to EternaCloud-inspired dark mode
+    return 'light';
   });
 
   useEffect(() => {

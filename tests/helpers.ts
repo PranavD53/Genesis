@@ -105,7 +105,14 @@ export async function startApi(
     vi.unstubAllGlobals();
   }
 
-  return { base, call, emails, lastCode, register, close };
+  /** Runs the check-in reminder pass as if the clock read `at`. */
+  const runReminders = (at: Date) => api.runCheckInReminders(at);
+  /** Runs the daily venture checks as if the clock read `now` (epoch ms). */
+  const runMonitoring = (now?: number) => api.runMonitoring(now);
+  /** Sends the document renewal reminders due as if the clock read `at`. */
+  const runDocumentReminders = (at: Date) => api.runDocumentReminders(at);
+
+  return { base, call, emails, lastCode, register, close, runReminders, runMonitoring, runDocumentReminders };
 }
 
 export type TestApi = Awaited<ReturnType<typeof startApi>>;

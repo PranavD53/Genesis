@@ -10,6 +10,8 @@ export interface ServerStatus {
   storage: boolean;
   graph: boolean;
   payments: boolean;
+  /** Nova can listen and speak (Sarvam AI key set). */
+  voice?: boolean;
 }
 
 let cached: ServerStatus | null = null;

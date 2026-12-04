@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv, Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { createGenesisApi } from './server/genesisApi';
+import { createGenesisApi, startDailyJobs } from './server/genesisApi';
 
 /**
  * Mounts the Genesis server API (auth, data, AI/search/email/payment proxies) into both
@@ -10,10 +10,14 @@ function genesisApiPlugin(env: Record<string, string>): Plugin {
   return {
     name: 'genesis-server-api',
     configureServer(server) {
-      server.middlewares.use(createGenesisApi(env));
+      const api = createGenesisApi(env);
+      server.middlewares.use(api);
+      server.httpServer?.once('close', startDailyJobs(api));
     },
     configurePreviewServer(server) {
-      server.middlewares.use(createGenesisApi(env));
+      const api = createGenesisApi(env);
+      server.middlewares.use(api);
+      server.httpServer?.once('close', startDailyJobs(api));
     }
   };
 }
@@ -36,7 +40,6 @@ export default defineConfig(({ mode }) => {
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return undefined;
             if (/[\/]node_modules[\/](react|react-dom|scheduler)[\/]/.test(id)) return 'react';
-            if (id.includes('framer-motion') || id.includes('motion-dom') || id.includes('motion-utils')) return 'motion';
             if (id.includes('lucide-react')) return 'icons';
             if (id.includes('marked') || id.includes('dompurify')) return 'markdown';
             return undefined;

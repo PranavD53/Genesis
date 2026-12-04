@@ -37,25 +37,25 @@ export const TextField: React.FC<TextFieldProps> = ({
   const describedBy = [invalid && error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
 
   const border = invalid
-    ? 'border-red-500/60'
+    ? 'border-negative/60'
     : variant === 'code'
-    ? 'border-[#B8A7FF]/40 light:border-[#D6AA35]/60'
-    : 'border-white/15 light:border-[#E6D9C4]';
+    ? 'border-brand/40'
+    : 'border-ink/15';
   const sizing =
     variant === 'code'
-      ? 'py-3 text-xl tracking-[0.4em] text-center font-bold focus:ring-2 focus:ring-[#B8A7FF]/30'
+      ? 'py-3 text-xl tracking-[0.4em] text-center font-bold focus:ring-2 focus:ring-brand/30'
       : `${compact ? 'py-2' : 'py-2.5'} text-base sm:text-sm`;
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="text-xs uppercase tracking-wider text-[#A7A7AD] light:text-[#7D9270] block font-bold">
+      <label htmlFor={inputId} className="text-xs text-muted block font-bold">
         {label}
       </label>
       <div className="relative">
         {Icon && (
           <Icon
             className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
-              variant === 'code' ? 'text-[#B8A7FF] light:text-[#D6AA35]' : 'text-[#74747B]'
+              variant === 'code' ? 'text-brand' : 'text-faint'
             }`}
           />
         )}
@@ -63,17 +63,17 @@ export const TextField: React.FC<TextFieldProps> = ({
           id={inputId}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          className={`w-full bg-[#050505] light:bg-[#FFFFFF] border ${border} rounded-xl ${Icon ? 'pl-10' : 'pl-4'} pr-4 ${sizing} text-[#F5F5F5] light:text-[#304B32] focus:outline-none focus:border-[#B8A7FF] ${className}`}
+          className={`w-full bg-canvas border ${border} rounded-xl ${Icon ? 'pl-10' : 'pl-4'} pr-4 ${sizing} text-ink focus:outline-none focus:border-brand ${className}`}
           {...input}
         />
       </div>
       {invalid && error && (
-        <p id={errorId} className="text-xs text-red-400">
+        <p id={errorId} className="text-xs text-negative">
           {error}
         </p>
       )}
       {hint && (
-        <div id={hintId} className="text-xs text-[#A7A7AD] light:text-[#7D9270]">
+        <div id={hintId} className="text-xs text-muted">
           {hint}
         </div>
       )}

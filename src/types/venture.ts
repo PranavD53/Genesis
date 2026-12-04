@@ -89,6 +89,7 @@ export type VentureEvolutionStage =
   | 'opening'
   | 'input-1'
   | 'trans-dna'
+  | 'overview'
   | 'dna'
   | 'market'
   | 'competitor'
@@ -97,8 +98,11 @@ export type VentureEvolutionStage =
   | 'decisions'
   | 'resources'
   | 'operate'
+  | 'money'
+  | 'documents'
   | 'roadmap'
-  | 'strategy';
+  | 'strategy'
+  | 'activity';
 
 export interface RefinementLog {
   id?: string;
@@ -235,6 +239,94 @@ export interface VentureOperatingMetrics {
   activePlan: 'Free / Explorer' | 'Starter' | 'Growth' | 'Pro / Fundraise' | 'Institutional';
 }
 
+/** When Nova checks in with the founder. Times and days are in the founder's own time zone. */
+export interface CheckInPlan {
+  enabled: boolean;
+  /** 'HH:MM', 24-hour. */
+  time: string;
+  /** Days of the week, 0 = Sunday … 6 = Saturday. */
+  days: number[];
+  /** Last day of check-ins, 'YYYY-MM-DD'; null runs until turned off. */
+  endDate: string | null;
+  /** Also email a reminder at check-in time. */
+  email: boolean;
+  /** IANA time zone the plan was set in, for the email reminder. */
+  timeZone: string;
+  /** When check-ins were turned on (ISO). A check-in time earlier than this is skipped. */
+  since: string;
+}
+
+export type CheckInStatus = 'on_track' | 'behind' | 'stuck';
+
+export interface CheckInRecord {
+  /** The founder's local day, 'YYYY-MM-DD'. */
+  date: string;
+  status: CheckInStatus;
+  /** What's blocking the founder, when stuck. */
+  note?: string;
+  /** Goals and 90-day steps still open at this check-in, so the next one can say what got done. */
+  openIds: string[];
+}
+
+/** Where the venture's money is kept. Genesis never stores passwords, PINs, OTPs or full account numbers. */
+export interface MoneyAccount {
+  id: string;
+  name: string;
+  kind: 'bank' | 'upi' | 'cash' | 'card' | 'gateway';
+  /** Last 4 digits only, to tell accounts apart. */
+  last4?: string;
+  /** What the account held at the start of `openedOn`. */
+  openingBalance: number;
+  /** 'YYYY-MM-DD': entries from this day on move the balance; earlier ones are history only. */
+  openedOn: string;
+}
+
+/** One sale or expense, in rupees. */
+export interface MoneyEntry {
+  id: string;
+  /** The founder's local day, 'YYYY-MM-DD'. */
+  date: string;
+  kind: 'sale' | 'expense';
+  /** Always positive. */
+  amount: number;
+  accountId: string;
+  note?: string;
+  /** What a payment gateway kept from a sale (its fee and tax): the account gets `amount - fee`. */
+  fee?: number;
+}
+
+/** A sale or expense that comes every month, such as rent or a salary, which Genesis logs by itself. */
+export interface MoneyRepeat {
+  id: string;
+  kind: 'sale' | 'expense';
+  amount: number;
+  accountId: string;
+  note?: string;
+  /** Day of the month, 1 to 31; shorter months use their last day. */
+  day: number;
+  /** 'YYYY-MM': the last month already logged. */
+  through: string;
+}
+
+/** Razorpay payments reach the desk through a webhook made for it alone. */
+export interface MoneyRazorpayLink {
+  /** Random; names this desk's webhook. */
+  hookId: string;
+  /** The account the payments are logged into. */
+  accountId: string;
+  /** When the server received the last payment already logged (epoch ms). */
+  cursor: number;
+}
+
+/** The venture's money desk: its accounts, and the sales and expenses logged against them. */
+export interface MoneyDesk {
+  accounts: MoneyAccount[];
+  /** In the order they were logged. */
+  entries: MoneyEntry[];
+  repeats?: MoneyRepeat[];
+  razorpay?: MoneyRazorpayLink;
+}
+
 export interface VentureSignal {
   id: string;
   timestamp: string;
@@ -245,6 +337,13 @@ export interface VentureSignal {
   suggestedAction: string;
   sourceUrl?: string;
   acknowledged?: boolean;
+}
+
+export interface VentureMonitor {
+  /** The founder turned the daily check off. */
+  off?: boolean;
+  /** When the newest finding already in the alerts was found (server epoch ms): the next pickup starts here. */
+  cursor: number;
 }
 
 export interface VentureState {
@@ -333,7 +432,13 @@ export interface VentureState {
   longTermSequence?: SequenceStageItem[];
   weeklyRoadmap?: WeeklyActionItem[];
   operatingMetrics?: VentureOperatingMetrics;
+  checkInPlan?: CheckInPlan;
+  /** Daily check-ins, oldest first. */
+  checkIns?: CheckInRecord[];
+  money?: MoneyDesk;
   signals: VentureSignal[];
+  /** The server's daily check for funding openings, government schemes and news. */
+  monitor?: VentureMonitor;
   refinementHistory: RefinementLog[];
   isDemoMode: boolean;
 }
