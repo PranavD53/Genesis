@@ -18,4 +18,19 @@ if (typeof window !== 'undefined') {
     }
   });
   window.scrollTo = () => undefined;
+  // jsdom has no canvas and logs an error for each attempt. Answer as a browser without WebGL would.
+  HTMLCanvasElement.prototype.getContext = () => null;
+
+  // jsdom has no matchMedia, and GSAP's ScrollTrigger calls it as soon as it is registered. Nothing matches.
+  window.matchMedia ??= (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false
+    }) as MediaQueryList;
 }

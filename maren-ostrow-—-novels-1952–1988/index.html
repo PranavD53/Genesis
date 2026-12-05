@@ -1,0 +1,2008 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Maren Ostrow — Novels 1952–1988</title>
+    <meta
+      name="description"
+      content="Interactive vintage pulp-noir paperback bookshelf hero for crime novelist Maren Ostrow, featuring twelve novels from 1952 to 1988."
+    />
+    <meta property="og:title" content="Maren Ostrow — Novels 1952–1988" />
+    <meta
+      property="og:description"
+      content="Interactive vintage pulp-noir paperback bookshelf hero for crime novelist Maren Ostrow, featuring twelve novels from 1952 to 1988."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500&text=玛伦·奥斯特罗年〜すべて著作抜粋を読む雪の下鍵エイダ九つ鐘静かなホームガラス階段赤い電話オテンド行き終虚ろ灯借りたコト真夜中フェリ紙アバ第二証人パ屋上部戻る閉じ開く&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&text=玛伦·奥斯特罗&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #141110;
+        --sheet: #1B1715;
+        --ink: #EDE6DC;
+        --muted: #9B9187;
+        --cobalt: #D2372A;
+        --rule: rgba(237, 230, 220, 0.85);
+        --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+        --H: min(46vh, 31vw);
+        --sans: "Inter Tight", "Noto Sans JP", system-ui, sans-serif;
+        --serif: "Newsreader", Georgia, serif;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+      }
+
+      body {
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      @media (pointer: fine) {
+        html,
+        body,
+        button,
+        a {
+          cursor: none;
+        }
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 0;
+        padding: 0;
+      }
+
+      button:focus-visible,
+      a:focus-visible {
+        outline: 1px solid var(--cobalt);
+        outline-offset: 3px;
+      }
+
+      /* Label system */
+      .lbl {
+        font-family: var(--sans);
+        font-weight: 600;
+        font-size: 10.5px;
+        line-height: 1;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+
+      .box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 21px;
+        padding: 0 8px;
+        border: 1px solid var(--rule);
+        color: var(--ink);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      /* Off-screen height probe */
+      .h-probe {
+        position: fixed;
+        left: -9999px;
+        top: 0;
+        width: 0;
+        height: var(--H);
+        pointer-events: none;
+        visibility: hidden;
+      }
+
+      /* 1. Top bar */
+      .topbar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 84px;
+        padding: 0 32px;
+        z-index: 30;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+      }
+
+      .back-link {
+        justify-self: start;
+      }
+
+      .logo {
+        justify-self: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        color: var(--cobalt);
+        text-decoration: none;
+      }
+
+      .logo-cn {
+        font-family: "Noto Serif SC", serif;
+        font-weight: 700;
+        font-size: 22px;
+        line-height: 1;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+
+      .logo-en {
+        font-family: var(--sans);
+        font-weight: 600;
+        font-size: 9px;
+        line-height: 1;
+        letter-spacing: 0.34em;
+        padding-left: 0.34em;
+        white-space: nowrap;
+      }
+
+      .top-right {
+        justify-self: end;
+        white-space: nowrap;
+      }
+
+      /* 2. Tabs */
+      .tabs {
+        position: fixed;
+        left: 50%;
+        top: calc(50% - var(--H) / 2 - 86px);
+        transform: translateX(-50%);
+        z-index: 30;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .tab-ind {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 23px;
+        width: 0;
+        background: var(--cobalt);
+        z-index: 0;
+        pointer-events: none;
+        will-change: transform, width;
+      }
+
+      .tabs.ready .tab-ind {
+        transition: transform 0.6s var(--ease), width 0.6s var(--ease);
+      }
+
+      .tab {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 23px;
+        padding: 0 11px;
+        border: 1px solid var(--rule);
+        margin-left: -1px;
+        color: var(--ink);
+        white-space: nowrap;
+        transition: color 0.45s var(--ease);
+      }
+
+      .tab:first-of-type {
+        margin-left: 0;
+      }
+
+      .tab.on {
+        color: #fff;
+      }
+
+      /* 3. Shelf (3D stage) */
+      .shelf {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: calc(50% - var(--H) / 2 - 40px);
+        height: calc(var(--H) + 80px);
+        z-index: 20;
+        perspective: 2200px;
+        perspective-origin: 50% 50%;
+        touch-action: pan-y;
+      }
+
+      .stage {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 0;
+        height: 0;
+        transform-style: preserve-3d;
+      }
+
+      .tape {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        transform-style: preserve-3d;
+        will-change: transform;
+      }
+
+      .face {
+        position: absolute;
+        height: var(--H);
+        top: calc(var(--H) / -2);
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        border-radius: 2px;
+        overflow: hidden;
+        background-repeat: no-repeat;
+        background-color: #1f1a17;
+      }
+
+      .face::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: #000;
+        opacity: var(--shade, 0);
+        pointer-events: none;
+      }
+
+      .sp {
+        width: var(--ws);
+        left: calc(var(--ws) / -2);
+        transform: translateZ(calc(var(--d) / 2));
+      }
+
+      .cv {
+        width: var(--d);
+        left: calc(var(--d) / -2);
+        transform: rotateY(90deg) translateZ(calc(var(--ws) / 2));
+        box-shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.9);
+      }
+
+      /* 4. Play ring */
+      .play-ring {
+        position: fixed;
+        left: 0;
+        top: 0;
+        z-index: 32;
+        width: 42px;
+        height: 42px;
+        margin: -21px 0 0 -21px;
+        border-radius: 50%;
+        border: 1px solid var(--cobalt);
+        color: var(--cobalt);
+        background: rgba(20, 17, 16, 0.75);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        will-change: transform;
+      }
+
+      .play-ring svg {
+        display: block;
+        transform: translateX(2px);
+      }
+
+      /* 5. Caption */
+      .caption {
+        position: fixed;
+        left: 50%;
+        top: calc(50% + var(--H) / 2 + 30px);
+        transform: translateX(-50%);
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 9px;
+        pointer-events: none;
+      }
+
+      .cap-line {
+        position: relative;
+        overflow: hidden;
+        width: min(92vw, 760px);
+        text-align: center;
+      }
+
+      .cap-line-title {
+        padding-bottom: 0.08em;
+        margin-bottom: -0.08em;
+      }
+
+      .cap-span {
+        display: block;
+        white-space: nowrap;
+        will-change: transform;
+      }
+
+      .cap-span:not(:first-child) {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+      }
+
+      .cap-title {
+        font-family: var(--serif);
+        font-weight: 400;
+        font-size: 31px;
+        line-height: 1.12;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+      }
+
+      .cap-sub {
+        font-weight: 500;
+        color: var(--cobalt);
+      }
+
+      .cap-year {
+        font-family: var(--sans);
+        font-weight: 500;
+        font-size: 11px;
+        line-height: 1.1;
+        letter-spacing: 0.08em;
+        color: var(--ink);
+      }
+
+      /* 6. Arrows */
+      .arrow {
+        position: fixed;
+        top: calc(50% + var(--H) / 2 + 40px);
+        transform: translateY(-50%);
+        z-index: 30;
+        width: 44px;
+        height: 44px;
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .arrow.prev {
+        left: 20px;
+      }
+
+      .arrow.next {
+        right: 20px;
+      }
+
+      /* 7. Footer */
+      .foot {
+        position: fixed;
+        left: 32px;
+        right: 32px;
+        bottom: 26px;
+        z-index: 30;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .foot-links a {
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      /* Paper grain */
+      .grain {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        pointer-events: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.85 0 0 0 0 0.8 0 0 0 0 0.74 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+        background-size: 220px 220px;
+        background-repeat: repeat;
+        mix-blend-mode: screen;
+        opacity: 0.4;
+      }
+
+      /* Detail dialog */
+      .detail {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: var(--sheet);
+        visibility: hidden;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4vw;
+        padding: 110px 6vw 56px 7vw;
+        overflow: hidden;
+        will-change: clip-path, transform;
+      }
+
+      .detail-close {
+        position: absolute;
+        left: 32px;
+        top: 31px;
+        z-index: 5;
+      }
+
+      .detail-logo {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 84px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 4;
+      }
+
+      .detail-left {
+        align-self: center;
+        max-width: 520px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        min-width: 0;
+      }
+
+      .mask-line {
+        overflow: hidden;
+      }
+
+      .mask-line-title {
+        padding-bottom: 0.08em;
+        margin-bottom: -0.08em;
+      }
+
+      .reveal {
+        display: block;
+        will-change: transform;
+      }
+
+      .detail-sub {
+        font-weight: 500;
+        color: var(--cobalt);
+      }
+
+      .detail-title {
+        font-family: var(--serif);
+        font-weight: 400;
+        font-size: clamp(44px, 5.4vw, 84px);
+        line-height: 1;
+        letter-spacing: -0.025em;
+        margin: 0;
+        color: var(--ink);
+      }
+
+      .detail-meta {
+        color: var(--muted);
+      }
+
+      .detail-desc-wrap {
+        position: relative;
+        overflow: hidden;
+        max-width: 42ch;
+      }
+
+      .detail-desc {
+        font-family: var(--serif);
+        font-weight: 400;
+        font-size: 17px;
+        line-height: 1.5;
+        margin: 0;
+        color: var(--ink);
+        user-select: text;
+        -webkit-user-select: text;
+      }
+
+      .detail-desc.is-excerpt {
+        font-style: italic;
+      }
+
+      .detail-credit {
+        font-family: var(--serif);
+        font-style: italic;
+        font-weight: 400;
+        font-size: 15px;
+        line-height: 1.3;
+        color: var(--muted);
+        margin: 0;
+      }
+
+      .detail-cta-mask {
+        margin-top: 10px;
+      }
+
+      .excerpt-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 44px;
+        padding: 0 20px;
+        border: 1px solid var(--cobalt);
+        color: var(--cobalt);
+        background: transparent;
+        white-space: nowrap;
+        transition: background-color 0.35s var(--ease), color 0.35s var(--ease);
+      }
+
+      .excerpt-btn:hover {
+        background: var(--cobalt);
+        color: #fff;
+      }
+
+      .detail-right {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        min-height: 0;
+      }
+
+      .detail-art {
+        height: min(100%, 78vh);
+        aspect-ratio: 474 / 846;
+        max-width: 100%;
+      }
+
+      .detail-art-svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* 8. Custom cursor (fine pointers only) */
+      .cursor {
+        display: none;
+      }
+
+      @media (pointer: fine) {
+        .cursor {
+          display: block;
+          position: fixed;
+          left: 0;
+          top: 0;
+          width: 58px;
+          height: 58px;
+          margin: -29px 0 0 -29px;
+          z-index: 100;
+          pointer-events: none;
+          will-change: transform;
+          transform: translate3d(-200px, -200px, 0);
+        }
+
+        .cur-ring {
+          position: absolute;
+          inset: 0;
+          border-radius: 50%;
+          border: 1.5px solid var(--ink);
+          background-color: transparent;
+          transform: scale(1);
+          transition:
+            transform 0.5s var(--ease),
+            background-color 0.4s var(--ease),
+            border-color 0.4s var(--ease);
+        }
+
+        .cur-dot {
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          width: 6px;
+          height: 6px;
+          margin: -3px 0 0 -3px;
+          border-radius: 50%;
+          background: var(--ink);
+          transform: scale(1);
+          transition: transform 0.4s var(--ease);
+        }
+
+        .cur-lbl {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          font-family: var(--sans);
+          font-weight: 600;
+          font-size: 10px;
+          line-height: 1.25;
+          letter-spacing: 0.1em;
+          color: #fff;
+          text-align: center;
+          transform: scale(0);
+          transition: transform 0.45s var(--ease);
+        }
+
+        .cursor.spine .cur-ring {
+          transform: scale(0.72);
+        }
+
+        .cursor.btn .cur-ring {
+          transform: scale(0.55);
+        }
+
+        .cursor.btn .cur-dot {
+          transform: scale(0);
+        }
+
+        .cursor.open .cur-ring {
+          transform: scale(1.75);
+          background-color: var(--cobalt);
+          border-color: var(--cobalt);
+        }
+
+        .cursor.open .cur-dot {
+          transform: scale(0);
+        }
+
+        .cursor.open .cur-lbl {
+          transform: scale(1);
+        }
+      }
+
+      /* Responsive (<= 767px) */
+      @media (max-width: 767px) {
+        :root {
+          --H: min(60vw, 40svh);
+        }
+
+        .lbl {
+          font-size: 9px;
+        }
+
+        .topbar {
+          height: 64px;
+          padding: 0 16px;
+        }
+
+        .logo-cn {
+          font-size: 17px;
+        }
+
+        .logo-en {
+          font-size: 7.5px;
+        }
+
+        .top-right {
+          display: none;
+        }
+
+        .tabs {
+          top: calc(50% - var(--H) / 2 - 70px);
+        }
+
+        .tab {
+          padding: 0 7px;
+          font-size: 9px;
+        }
+
+        .cap-title {
+          font-size: 24px;
+        }
+
+        .arrow.prev {
+          left: 6px;
+        }
+
+        .arrow.next {
+          right: 6px;
+        }
+
+        .foot {
+          left: 16px;
+          right: 16px;
+          bottom: 18px;
+        }
+
+        .detail {
+          grid-template-columns: 1fr;
+          align-content: start;
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          padding: 84px 22px 40px;
+          gap: 24px;
+        }
+
+        .detail-close {
+          left: 16px;
+          top: 21px;
+        }
+
+        .detail-logo {
+          height: 64px;
+        }
+
+        .detail-right {
+          order: -1;
+          height: auto;
+        }
+
+        .detail-art {
+          height: 46svh;
+        }
+
+        .detail-left {
+          max-width: none;
+        }
+
+        .detail-title {
+          font-size: 42px;
+        }
+
+        .detail-desc {
+          font-size: 16px;
+        }
+      }
+
+      /* Reduced motion */
+      @media (prefers-reduced-motion: reduce) {
+        .tabs.ready .tab-ind,
+        .tab,
+        .cur-ring,
+        .cur-dot,
+        .cur-lbl,
+        .excerpt-btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="h-probe" id="hProbe" aria-hidden="true"></div>
+
+    <!-- 1. Top bar -->
+    <header class="topbar">
+      <a href="#top" class="lbl box back-link" id="backLink">BACK / 戻る</a>
+      <div class="logo" aria-label="Maren Ostrow">
+        <span class="logo-cn">玛伦·奥斯特罗</span>
+        <span class="logo-en">MAREN OSTROW</span>
+      </div>
+      <span class="lbl top-right">NOVELS 1952年〜1988年</span>
+    </header>
+
+    <!-- 2. Tabs -->
+    <nav class="tabs" id="tabs" aria-label="Decades">
+      <div class="tab-ind" id="tabInd" aria-hidden="true"></div>
+      <button type="button" class="lbl tab" data-dec="all">All / すべて</button>
+      <button type="button" class="lbl tab" data-dec="1950">1950s</button>
+      <button type="button" class="lbl tab" data-dec="1960">1960s</button>
+      <button type="button" class="lbl tab" data-dec="1970">1970s</button>
+      <button type="button" class="lbl tab" data-dec="1980">1980s</button>
+    </nav>
+
+    <!-- 3. Shelf -->
+    <section class="shelf" id="shelf" aria-label="Bookshelf">
+      <div class="stage" id="stage"></div>
+    </section>
+
+    <!-- 4. Play ring -->
+    <button type="button" class="play-ring" id="playRing" aria-label="Open book">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <polygon points="1,0 11,6 1,12" fill="currentColor" />
+      </svg>
+    </button>
+
+    <!-- 5. Caption -->
+    <div class="caption" aria-live="polite">
+      <div class="cap-line cap-line-title" id="capTitle">
+        <span class="cap-span cap-title">The Hollow Lamp</span>
+      </div>
+      <div class="cap-line" id="capSub">
+        <span class="cap-span lbl cap-sub">UTSURO NO TOMOSHIBI / 虚ろの灯</span>
+      </div>
+      <div class="cap-line" id="capYear">
+        <span class="cap-span cap-year">1971</span>
+      </div>
+    </div>
+
+    <!-- 6. Arrows -->
+    <button type="button" class="arrow prev" id="btnPrev" aria-label="Previous book">
+      <svg width="18" height="10" viewBox="0 0 18 10" fill="none" aria-hidden="true">
+        <path d="M5 1L1 5L5 9M1 5H17" stroke="currentColor" stroke-width="1.2" />
+      </svg>
+    </button>
+    <button type="button" class="arrow next" id="btnNext" aria-label="Next book">
+      <svg width="18" height="10" viewBox="0 0 18 10" fill="none" aria-hidden="true">
+        <path d="M13 1L17 5L13 9M17 5H1" stroke="currentColor" stroke-width="1.2" />
+      </svg>
+    </button>
+
+    <!-- 7. Footer -->
+    <footer class="foot">
+      <span class="lbl">© MAREN OSTROW. ALL RIGHTS RESERVED.</span>
+      <span class="lbl foot-links">
+        <a href="#fb" id="linkFb">FB</a> / <a href="#tw" id="linkTw">TW</a>
+      </span>
+    </footer>
+
+    <!-- Paper grain -->
+    <div class="grain" aria-hidden="true"></div>
+
+    <!-- Detail dialog -->
+    <div
+      class="detail"
+      id="detail"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Book detail"
+      aria-hidden="true"
+    >
+      <button type="button" class="lbl box detail-close" id="detailClose">CLOSE / 閉じる</button>
+      <div class="detail-logo" aria-hidden="true">
+        <div class="logo">
+          <span class="logo-cn">玛伦·奥斯特罗</span>
+          <span class="logo-en">MAREN OSTROW</span>
+        </div>
+      </div>
+
+      <div class="detail-left">
+        <div class="mask-line">
+          <span class="reveal lbl detail-sub" id="dSub"></span>
+        </div>
+        <div class="mask-line mask-line-title">
+          <h1 class="reveal detail-title" id="dTitle"></h1>
+        </div>
+        <div class="mask-line">
+          <span class="reveal lbl detail-meta" id="dMeta"></span>
+        </div>
+        <div class="mask-line detail-desc-wrap" id="dDescWrap">
+          <p class="reveal detail-desc" id="dDesc"></p>
+        </div>
+        <div class="mask-line">
+          <p class="reveal detail-credit">A novel by Maren Ostrow. 著作</p>
+        </div>
+        <div class="mask-line detail-cta-mask">
+          <span class="reveal">
+            <button type="button" class="lbl excerpt-btn" id="excerptBtn">
+              READ AN EXCERPT / 抜粋を読む
+            </button>
+          </span>
+        </div>
+      </div>
+
+      <div class="detail-right">
+        <div class="detail-art">
+          <svg class="detail-art-svg" viewBox="0 0 474 846" aria-hidden="true">
+            <defs>
+              <clipPath id="art-clip">
+                <rect x="0" y="0" width="474" height="846" />
+              </clipPath>
+              <filter
+                id="ink-filter"
+                filterUnits="userSpaceOnUse"
+                x="-200"
+                y="-200"
+                width="874"
+                height="1246"
+              >
+                <feTurbulence
+                  type="fractalNoise"
+                  baseFrequency="0.011"
+                  numOctaves="3"
+                  seed="7"
+                  result="noise"
+                />
+                <feDisplacementMap
+                  in="SourceGraphic"
+                  in2="noise"
+                  scale="120"
+                  xChannelSelector="R"
+                  yChannelSelector="G"
+                />
+              </filter>
+              <mask
+                id="ink-mask"
+                maskUnits="userSpaceOnUse"
+                x="-200"
+                y="-200"
+                width="874"
+                height="1246"
+              >
+                <g filter="url(#ink-filter)" id="inkBlobs">
+                  <circle cx="150" cy="310" r="0" fill="#fff" data-delay="0" />
+                  <circle cx="340" cy="564" r="0" fill="#fff" data-delay="120" />
+                  <circle cx="250" cy="113" r="0" fill="#fff" data-delay="220" />
+                  <circle cx="90" cy="714" r="0" fill="#fff" data-delay="300" />
+                  <circle cx="400" cy="235" r="0" fill="#fff" data-delay="360" />
+                  <circle cx="260" cy="808" r="0" fill="#fff" data-delay="420" />
+                  <circle cx="230" cy="442" r="0" fill="#fff" data-delay="180" />
+                </g>
+              </mask>
+            </defs>
+            <g mask="url(#ink-mask)">
+              <g clip-path="url(#art-clip)">
+                <image
+                  id="artImg"
+                  preserveAspectRatio="none"
+                  href=""
+                  x="0"
+                  y="0"
+                  width="474"
+                  height="846"
+                />
+              </g>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. Custom cursor -->
+    <div class="cursor" id="cursor" aria-hidden="true">
+      <div class="cur-ring"></div>
+      <div class="cur-dot"></div>
+      <div class="cur-lbl">
+        <span>OPEN</span>
+        <span>開く</span>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        /* Media sprite sheets: [url, width, height] */
+        const SHEET = {
+          covers: [
+            'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261202_120421_27dc164d-35e0-470c-9e1f-55d50cd9acbc.png&w=1744&q=85',
+            1744,
+            2336
+          ],
+          spines: [
+            'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261202_120426_c4b331d2-1c97-49a0-a80b-b9a4e30d89d1.png&w=2688&q=85',
+            2688,
+            1152
+          ],
+          fix: [
+            'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261202_120816_168fa81d-5a1c-4c60-89ef-d7cd8a9ce846.png&w=1520&q=85',
+            1520,
+            2688
+          ]
+        };
+
+        /* Crop boxes: [sheetId, x, y, w, h] */
+        const CROP = {
+          'spine-key': ['spines', 52, 56, 184, 1008],
+          'cover-key': ['covers', 40, 64, 368, 668],
+          'spine-bells': ['spines', 260, 56, 188, 1008],
+          'cover-bells': ['covers', 460, 60, 388, 672],
+          'spine-platform': ['spines', 468, 56, 184, 1008],
+          'cover-platform': ['covers', 900, 60, 380, 672],
+          'spine-stair': ['fix', 296, 40, 340, 2548],
+          'cover-stair': ['covers', 1336, 60, 376, 672],
+          'spine-phone': ['spines', 884, 56, 184, 1008],
+          'cover-phone': ['covers', 40, 812, 372, 672],
+          'spine-train': ['spines', 1096, 56, 184, 1008],
+          'cover-train': ['covers', 464, 812, 384, 676],
+          'spine-lamp': ['spines', 1316, 56, 188, 1008],
+          'cover-lamp': ['covers', 900, 812, 380, 676],
+          'spine-coat': ['spines', 1532, 56, 192, 1008],
+          'cover-coat': ['covers', 1336, 812, 376, 676],
+          'spine-ferry': ['spines', 1756, 56, 196, 1008],
+          'cover-ferry': ['covers', 40, 1568, 372, 676],
+          'spine-alibi': ['spines', 1980, 56, 200, 1008],
+          'cover-alibi': ['covers', 464, 1572, 384, 672],
+          'spine-witness': ['spines', 2212, 56, 200, 1008],
+          'cover-witness': ['covers', 900, 1572, 380, 672],
+          'spine-bakery': ['fix', 884, 40, 340, 2548],
+          'cover-bakery': ['covers', 1336, 1572, 376, 672]
+        };
+
+        /* Preload every sheet URL on start */
+        Object.keys(SHEET).forEach(function (key) {
+          const img = new Image();
+          img.src = SHEET[key][0];
+        });
+
+        /* Twelve items in shelf order */
+        const ITEMS = [
+          {
+            id: 'key',
+            t: 'A Key Under Snow',
+            ro: 'YUKI NO SHITA NO KAGI',
+            jp: '雪の下の鍵',
+            y: '1952',
+            k: '1950',
+            m: '1952 / Mystery / 224 pages',
+            p: "A locksmith finds a stranger's key in the snow outside her shop, and every door in the village it opens has a body behind it.",
+            ex: '“The brass was still warm when Clara lifted it from the drift beside the shutters, its teeth cut for a mortise nobody in Halden admitted to owning.”'
+          },
+          {
+            id: 'bells',
+            t: 'Nine Bells for Ada',
+            ro: 'ADA NO KOKONOTSU NO KANE',
+            jp: 'エイダの九つの鐘',
+            y: '1956',
+            k: '1950',
+            m: '1956 / Mystery / 248 pages',
+            p: 'A bell-ringer counts nine strokes where there should be eight, and the extra one marks the hour his sister disappeared.',
+            ex: '“Eight strokes meant the harbor watch had changed. The ninth hung over the wet slate roofs like a name called after the lantern went out.”'
+          },
+          {
+            id: 'platform',
+            t: 'The Quiet Platform',
+            ro: 'SHIZUKANA HOMU',
+            jp: '静かなホーム',
+            y: '1959',
+            k: '1950',
+            m: '1959 / Noir / 212 pages',
+            p: 'Two strangers wait on a platform for a train that was cancelled years ago, and only one of them knows why.',
+            ex: '“The timetable behind the cracked glass still promised an eleven-forty express, though rust had welded the switch points shut before the war ended.”'
+          },
+          {
+            id: 'stair',
+            t: 'Glass Staircase',
+            ro: 'GARASU NO KAIDAN',
+            jp: 'ガラスの階段',
+            y: '1963',
+            k: '1960',
+            m: '1963 / Thriller / 264 pages',
+            p: 'In a hotel built entirely of glass, a night porter watches a guest climb the staircase and never reach the top.',
+            ex: '“From the lobby desk you could count every step to the fourth landing. At two in the morning the coat reached the third, paused, and vanished into glare.”'
+          },
+          {
+            id: 'phone',
+            t: 'Red Telephone',
+            ro: 'AKAI DENWA',
+            jp: '赤い電話',
+            y: '1966',
+            k: '1960',
+            m: '1966 / Noir / 236 pages',
+            p: 'A switchboard girl overhears a call that names her as the next witness, three days before the crime happens.',
+            ex: '“Line fourteen never blinked on Sundays. When the red lamp caught her sleeve at midnight, the voice on the trunk already knew how she spelled her surname.”'
+          },
+          {
+            id: 'train',
+            t: 'Last Train to Ostend',
+            ro: 'OSUTENDO YUKI SHUDEN',
+            jp: 'オステンド行き終電',
+            y: '1969',
+            k: '1960',
+            m: '1969 / Mystery / 302 pages',
+            p: 'Six passengers, one sleeper car and a conductor who swears there were seven when the train left the station.',
+            ex: '“He counted the punched stubs twice under the corridor bulb, then stared at the damp heel-print leading toward a berth whose curtains had never been drawn.”'
+          },
+          {
+            id: 'lamp',
+            t: 'The Hollow Lamp',
+            ro: 'UTSURO NO TOMOSHIBI',
+            jp: '虚ろの灯',
+            y: '1971',
+            k: '1970',
+            m: '1971 / Noir / 288 pages',
+            p: 'A retired detective walks the same street every night, under the one lamp that has burned since the night his partner vanished.',
+            ex: '“The council replaced every bulb along Rue des Tanneurs in sixty-eight, except the iron bracket outside number nine, where the filament hummed like an unfinished sentence.”'
+          },
+          {
+            id: 'coat',
+            t: 'The Borrowed Coat',
+            ro: 'KARITA KOTO',
+            jp: '借りたコート',
+            y: '1974',
+            k: '1970',
+            m: '1974 / Noir / 254 pages',
+            p: 'A clerk borrows a coat from a cloakroom in the rain, and finds a ticket in its pocket for a ship that sank in 1951.',
+            ex: '“The wool smelled of salt and cold tobacco. Deep in the torn lining lay a stiff blue boarding stub stamped Cabin Four, its ink barely blurred by twenty winters.”'
+          },
+          {
+            id: 'ferry',
+            t: 'Midnight Ferry',
+            ro: 'MAYONAKA NO FERI',
+            jp: '真夜中のフェリー',
+            y: '1977',
+            k: '1970',
+            m: '1977 / Thriller / 276 pages',
+            p: 'On the last crossing of the season, the ferry docks with one more car on board than it carried out.',
+            ex: '“Eleven sedans rolled up the ramp at Kiel. When the chains dropped in fog three hours later, a twelfth sat ticking softly at the stern with its wipers still moving.”'
+          },
+          {
+            id: 'alibi',
+            t: 'Paper Alibi',
+            ro: 'KAMI NO ARIBAI',
+            jp: '紙のアリバイ',
+            y: '1981',
+            k: '1980',
+            m: '1981 / Mystery / 240 pages',
+            p: 'A forger writes the perfect alibi for a client, then reads it in the newspaper as a confession.',
+            ex: '“Every smudged receipt and hotel register bore his neatest slant—now printed across page three beside a photograph of a river lock he had never visited.”'
+          },
+          {
+            id: 'witness',
+            t: 'The Second Witness',
+            ro: 'DAINI NO SHONIN',
+            jp: '第二の証人',
+            y: '1984',
+            k: '1980',
+            m: '1984 / Thriller / 312 pages',
+            p: 'The first witness saw everything. The second saw the first witness, and has spent thirty years keeping quiet about it.',
+            ex: '“From the shuttered window across the courtyard he had watched the man adjust his cuffs, step over the chalk line, and practice the look of a frightened bystander.”'
+          },
+          {
+            id: 'bakery',
+            t: 'A Room Above the Bakery',
+            ro: 'PAN-YA NO UE NO HEYA',
+            jp: 'パン屋の上の部屋',
+            y: '1988',
+            k: '1980',
+            m: '1988 / Mystery / 228 pages',
+            p: 'Every morning at four the baker hears footsteps in the empty room upstairs, and every morning one loaf is missing.',
+            ex: '“Flour settled on the attic boards like first frost, yet by daybreak the dust lay unbroken except for a narrow trail stopping squarely at the brick chimney.”'
+          }
+        ];
+
+        const N = ITEMS.length;
+        const COPIES = 3;
+        const TOTAL = N * COPIES; // 36
+
+        /* DOM references */
+        const hProbe = document.getElementById('hProbe');
+        const tabsEl = document.getElementById('tabs');
+        const tabInd = document.getElementById('tabInd');
+        const tabBtns = Array.from(tabsEl.querySelectorAll('.tab'));
+        const shelfEl = document.getElementById('shelf');
+        const stageEl = document.getElementById('stage');
+        const playRing = document.getElementById('playRing');
+        const capTitleEl = document.getElementById('capTitle');
+        const capSubEl = document.getElementById('capSub');
+        const capYearEl = document.getElementById('capYear');
+        const btnPrev = document.getElementById('btnPrev');
+        const btnNext = document.getElementById('btnNext');
+        const backLink = document.getElementById('backLink');
+        const linkFb = document.getElementById('linkFb');
+        const linkTw = document.getElementById('linkTw');
+        const cursorEl = document.getElementById('cursor');
+
+        const detailEl = document.getElementById('detail');
+        const detailClose = document.getElementById('detailClose');
+        const dSub = document.getElementById('dSub');
+        const dTitle = document.getElementById('dTitle');
+        const dMeta = document.getElementById('dMeta');
+        const dDescWrap = document.getElementById('dDescWrap');
+        const dDesc = document.getElementById('dDesc');
+        const excerptBtn = document.getElementById('excerptBtn');
+        const detailReveals = Array.from(detailEl.querySelectorAll('.reveal'));
+        const artImg = document.getElementById('artImg');
+        const inkBlobs = Array.from(document.querySelectorAll('#inkBlobs circle')).map(
+          function (el) {
+            return {
+              el: el,
+              delay: Number(el.getAttribute('data-delay')) || 0
+            };
+          }
+        );
+
+        /* Reduced motion media query */
+        const rmQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let reducedMotion = rmQuery.matches;
+        rmQuery.addEventListener('change', function (e) {
+          reducedMotion = e.matches;
+        });
+
+        /* Geometry measured from real --H */
+        let W = window.innerWidth;
+        let H = 320;
+        let ws = 60;
+        let d = 180;
+        let gap = 10;
+        let shelfCenterY = window.innerHeight / 2;
+
+        /* State */
+        let s = 6 + N; // Opens on The Hollow Lamp (index 6 in middle copy = 18)
+        let T = s;
+        let hover = -1;
+        let active = 6;
+        let mx = -200;
+        let my = -200;
+        let cx = -200;
+        let cy = -200;
+        let hasPointer = false;
+        let onBtn = false;
+        let tiltX = 0;
+        let tiltY = 0;
+        let onCover = false;
+        let isOpen = false;
+        let isClosing = false;
+        let showingExcerpt = false;
+
+        /* Drag & wheel state */
+        let dragDown = false;
+        let isDragging = false;
+        let wasDragged = false;
+        let dragStartX = 0;
+        let dragT0 = 0;
+        let wheelSnapTimer = null;
+
+        /* Detail animation handles */
+        let detailSheetAnim = null;
+        let detailRevealAnims = [];
+        let inkRunning = false;
+        let inkStart = 0;
+
+        /* Helper math */
+        function mod(n, m) {
+          return ((n % m) + m) % m;
+        }
+
+        function smoothstep(x) {
+          return x * x * (3 - 2 * x);
+        }
+
+        function wrapRel(diff) {
+          return ((((diff % TOTAL) + TOTAL + TOTAL / 2) % TOTAL) - TOTAL / 2);
+        }
+
+        function B(r) {
+          if (Math.abs(r) < 1) {
+            return (r + Math.sin(Math.PI * r) / Math.PI) / 2;
+          }
+          return r > 0 ? 0.5 : -0.5;
+        }
+
+        /* Apply CSS background crop */
+        function applyCrop(el, key) {
+          const box = CROP[key];
+          const sheet = SHEET[box[0]];
+          const url = sheet[0];
+          const SW = sheet[1];
+          const SH = sheet[2];
+          const x = box[1];
+          const y = box[2];
+          const w = box[3];
+          const h = box[4];
+
+          el.style.backgroundImage = 'url("' + url + '")';
+          el.style.backgroundSize = (SW / w) * 100 + '% ' + (SH / h) * 100 + '%';
+          el.style.backgroundPosition =
+            (x / (SW - w)) * 100 + '% ' + (y / (SH - h)) * 100 + '%';
+        }
+
+        /* Build 36 virtual book elements */
+        const tapes = [];
+        const lifts = new Float64Array(TOTAL);
+
+        const frag = document.createDocumentFragment();
+        for (let copy = 0; copy < COPIES; copy++) {
+          for (let i = 0; i < N; i++) {
+            const v = copy * N + i;
+            const item = ITEMS[i];
+
+            const tape = document.createElement('div');
+            tape.className = 'tape';
+            tape.dataset.v = String(v);
+            tape.dataset.i = String(i);
+
+            const sp = document.createElement('div');
+            sp.className = 'face sp';
+            applyCrop(sp, 'spine-' + item.id);
+
+            const cv = document.createElement('div');
+            cv.className = 'face cv';
+            applyCrop(cv, 'cover-' + item.id);
+
+            tape.appendChild(sp);
+            tape.appendChild(cv);
+            frag.appendChild(tape);
+
+            tape.addEventListener('pointerenter', function () {
+              hover = v;
+            });
+
+            tape.addEventListener('pointerleave', function () {
+              if (hover === v) hover = -1;
+            });
+
+            tape.addEventListener('click', function () {
+              if (wasDragged || isOpen) return;
+              const r = wrapRel(v - s);
+              if (Math.abs(r) < 0.5) {
+                openDetail();
+              } else {
+                T = Math.round(s + r);
+              }
+            });
+
+            tapes.push({
+              v: v,
+              i: i,
+              el: tape,
+              sp: sp,
+              cv: cv
+            });
+          }
+        }
+        stageEl.appendChild(frag);
+
+        /* Measure --H and update stage CSS vars */
+        function measure() {
+          W = window.innerWidth;
+          H = hProbe.getBoundingClientRect().height || Math.min(window.innerHeight * 0.46, W * 0.31);
+          ws = H * 0.19;
+          d = H * 0.56;
+          gap = H * 0.03;
+          stageEl.style.setProperty('--ws', ws + 'px');
+          stageEl.style.setProperty('--d', d + 'px');
+
+          const rect = shelfEl.getBoundingClientRect();
+          shelfCenterY = rect.top + rect.height / 2;
+
+          updateTabIndicator();
+        }
+
+        /* Tab indicator positioning */
+        function updateTabIndicator() {
+          const item = ITEMS[active];
+          let activeBtn = null;
+          for (let i = 0; i < tabBtns.length; i++) {
+            const btn = tabBtns[i];
+            const isMatch = btn.dataset.dec === item.k;
+            btn.classList.toggle('on', isMatch);
+            if (isMatch) activeBtn = btn;
+          }
+          if (activeBtn) {
+            tabInd.style.width = activeBtn.offsetWidth + 'px';
+            tabInd.style.transform = 'translateX(' + activeBtn.offsetLeft + 'px)';
+          }
+        }
+
+        /* Masked caption line swap */
+        function swapLine(container, text, extraClass, dir) {
+          if (reducedMotion) {
+            container.innerHTML = '';
+            const span = document.createElement('span');
+            span.className = 'cap-span ' + extraClass;
+            span.textContent = text;
+            container.appendChild(span);
+            return;
+          }
+
+          const existing = Array.from(container.children);
+          const nextSpan = document.createElement('span');
+          nextSpan.className = 'cap-span ' + extraClass;
+          nextSpan.textContent = text;
+          container.appendChild(nextSpan);
+
+          const enterFrom = dir >= 0 ? 'translateY(105%)' : 'translateY(-105%)';
+          const exitTo = dir >= 0 ? 'translateY(-105%)' : 'translateY(105%)';
+
+          nextSpan.animate(
+            [{ transform: enterFrom }, { transform: 'translateY(0%)' }],
+            {
+              duration: 650,
+              easing: 'cubic-bezier(.2,.8,.2,1)',
+              fill: 'both'
+            }
+          );
+
+          for (let i = 0; i < existing.length; i++) {
+            const old = existing[i];
+            if (old.dataset.leaving) continue;
+            old.dataset.leaving = '1';
+            const computed = getComputedStyle(old).transform;
+            const currentTransform = computed && computed !== 'none' ? computed : 'translateY(0%)';
+            old.getAnimations().forEach(function (a) {
+              a.cancel();
+            });
+            const anim = old.animate(
+              [{ transform: currentTransform }, { transform: exitTo }],
+              {
+                duration: 650,
+                easing: 'cubic-bezier(.2,.8,.2,1)',
+                fill: 'both'
+              }
+            );
+            anim.onfinish = function () {
+              if (old.parentNode === container) {
+                container.removeChild(old);
+              }
+            };
+          }
+        }
+
+        function setActive(newIndex, dir) {
+          if (newIndex === active) return;
+          active = newIndex;
+          const item = ITEMS[active];
+          const dSign = dir === 0 ? 1 : dir > 0 ? 1 : -1;
+          swapLine(capTitleEl, item.t, 'cap-title', dSign);
+          swapLine(capSubEl, item.ro + ' / ' + item.jp, 'lbl cap-sub', dSign);
+          swapLine(capYearEl, item.y, 'cap-year', dSign);
+          updateTabIndicator();
+        }
+
+        /* Find the currently active virtual tape element */
+        function getActiveTape() {
+          let best = tapes[0];
+          let bestAbs = Infinity;
+          for (let i = 0; i < TOTAL; i++) {
+            const r = Math.abs(wrapRel(tapes[i].v - s));
+            if (r < bestAbs) {
+              bestAbs = r;
+              best = tapes[i];
+            }
+          }
+          return best;
+        }
+
+        /* Detail view open & close */
+        function setDetailArtwork(item) {
+          const box = CROP['cover-' + item.id];
+          const sheet = SHEET[box[0]];
+          const url = sheet[0];
+          const SW = sheet[1];
+          const SH = sheet[2];
+          const x = box[1];
+          const y = box[2];
+          const w = box[3];
+          const h = box[4];
+
+          artImg.setAttribute('href', url);
+          artImg.setAttribute('x', String((-x * 474) / w));
+          artImg.setAttribute('y', String((-y * 846) / h));
+          artImg.setAttribute('width', String((SW * 474) / w));
+          artImg.setAttribute('height', String((SH * 846) / h));
+        }
+
+        function fillDetail(item) {
+          dSub.textContent = item.ro + ' / ' + item.jp;
+          dTitle.textContent = item.t;
+          dMeta.textContent = item.m;
+          dDesc.textContent = item.p;
+          dDesc.classList.remove('is-excerpt');
+          showingExcerpt = false;
+          excerptBtn.textContent = 'READ AN EXCERPT / 抜粋を読む';
+          setDetailArtwork(item);
+        }
+
+        function openDetail() {
+          if (isOpen || isClosing) return;
+
+          T = Math.round(T);
+          const targetIdx = mod(T, N);
+          if (targetIdx !== active) {
+            setActive(targetIdx, Math.sign(T - s) || 1);
+          }
+
+          const item = ITEMS[active];
+          fillDetail(item);
+
+          for (let i = 0; i < inkBlobs.length; i++) {
+            inkBlobs[i].el.setAttribute('r', '0');
+          }
+
+          const activeTape = getActiveTape();
+          const rect = activeTape.cv.getBoundingClientRect();
+          const top = rect.top;
+          const right = window.innerWidth - rect.right;
+          const bottom = window.innerHeight - rect.bottom;
+          const left = rect.left;
+          const ox = rect.left + rect.width / 2;
+          const oy = rect.top + rect.height / 2;
+
+          if (detailSheetAnim) {
+            detailSheetAnim.cancel();
+            detailSheetAnim = null;
+          }
+          detailRevealAnims.forEach(function (a) {
+            a.cancel();
+          });
+          detailRevealAnims = [];
+
+          detailEl.scrollTop = 0;
+          detailEl.style.transformOrigin = ox + 'px ' + oy + 'px';
+          detailEl.style.visibility = 'visible';
+          detailEl.setAttribute('aria-hidden', 'false');
+
+          isOpen = true;
+          onCover = false;
+          cursorEl.classList.remove('open', 'spine');
+
+          detailSheetAnim = detailEl.animate(
+            [
+              {
+                clipPath:
+                  'inset(' + top + 'px ' + right + 'px ' + bottom + 'px ' + left + 'px round 3px)',
+                transform: 'rotate(-4.5deg)'
+              },
+              {
+                clipPath: 'inset(0px 0px 0px 0px round 0px)',
+                transform: 'rotate(0deg)'
+              }
+            ],
+            {
+              duration: reducedMotion ? 1 : 1050,
+              easing: 'cubic-bezier(.76,0,.18,1)',
+              fill: 'both'
+            }
+          );
+
+          for (let i = 0; i < detailReveals.length; i++) {
+            const el = detailReveals[i];
+            const anim = el.animate(
+              [{ transform: 'translateY(110%)' }, { transform: 'translateY(0%)' }],
+              {
+                duration: reducedMotion ? 1 : 900,
+                delay: reducedMotion ? 0 : 620 + i * 75,
+                easing: 'cubic-bezier(.2,.8,.2,1)',
+                fill: 'both'
+              }
+            );
+            detailRevealAnims.push(anim);
+          }
+
+          inkStart = performance.now() + (reducedMotion ? -5000 : 520);
+          inkRunning = true;
+        }
+
+        function closeDetail() {
+          if (!isOpen || isClosing) return;
+          isClosing = true;
+          inkRunning = false;
+
+          const activeTape = getActiveTape();
+          const rect = activeTape.cv.getBoundingClientRect();
+          const top = rect.top;
+          const right = window.innerWidth - rect.right;
+          const bottom = window.innerHeight - rect.bottom;
+          const left = rect.left;
+          const ox = rect.left + rect.width / 2;
+          const oy = rect.top + rect.height / 2;
+
+          detailEl.style.transformOrigin = ox + 'px ' + oy + 'px';
+
+          if (detailSheetAnim) {
+            detailSheetAnim.cancel();
+            detailSheetAnim = null;
+          }
+
+          const closeAnim = detailEl.animate(
+            [
+              {
+                clipPath: 'inset(0px 0px 0px 0px round 0px)',
+                transform: 'rotate(0deg)'
+              },
+              {
+                clipPath:
+                  'inset(' + top + 'px ' + right + 'px ' + bottom + 'px ' + left + 'px round 3px)',
+                transform: 'rotate(-4.5deg)'
+              }
+            ],
+            {
+              duration: reducedMotion ? 1 : 850,
+              easing: 'cubic-bezier(.76,0,.18,1)',
+              fill: 'both'
+            }
+          );
+
+          closeAnim.onfinish = function () {
+            detailEl.style.visibility = 'hidden';
+            detailEl.setAttribute('aria-hidden', 'true');
+            closeAnim.cancel();
+            detailRevealAnims.forEach(function (a) {
+              a.cancel();
+            });
+            detailRevealAnims = [];
+            for (let i = 0; i < inkBlobs.length; i++) {
+              inkBlobs[i].el.setAttribute('r', '0');
+            }
+            isOpen = false;
+            isClosing = false;
+            if (document.activeElement && detailEl.contains(document.activeElement)) {
+              document.activeElement.blur();
+            }
+          };
+        }
+
+        /* Excerpt toggle inside detail (masked slide, zero opacity fade) */
+        excerptBtn.addEventListener('click', function () {
+          if (!isOpen || isClosing) return;
+          const item = ITEMS[active];
+          showingExcerpt = !showingExcerpt;
+          const nextText = showingExcerpt ? item.ex : item.p;
+          excerptBtn.textContent = showingExcerpt
+            ? 'CLOSE EXCERPT / 閉じる'
+            : 'READ AN EXCERPT / 抜粋を読む';
+
+          dDesc.getAnimations().forEach(function (a) {
+            a.cancel();
+          });
+
+          if (reducedMotion) {
+            dDesc.textContent = nextText;
+            dDesc.classList.toggle('is-excerpt', showingExcerpt);
+            return;
+          }
+
+          const outAnim = dDesc.animate(
+            [{ transform: 'translateY(0%)' }, { transform: 'translateY(-110%)' }],
+            { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }
+          );
+          outAnim.onfinish = function () {
+            outAnim.cancel();
+            dDesc.textContent = nextText;
+            dDesc.classList.toggle('is-excerpt', showingExcerpt);
+            const inAnim = dDesc.animate(
+              [{ transform: 'translateY(110%)' }, { transform: 'translateY(0%)' }],
+              { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }
+            );
+            detailRevealAnims.push(inAnim);
+          };
+        });
+
+        /* Navigation helpers */
+        function jumpToIndex(targetIdx) {
+          const curMod = mod(Math.round(T), N);
+          let delta = targetIdx - curMod;
+          if (delta > N / 2) delta -= N;
+          if (delta < -N / 2) delta += N;
+          T = Math.round(T) + delta;
+        }
+
+        /* Tabs */
+        tabBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (isOpen) return;
+            const dec = btn.dataset.dec;
+            if (dec === 'all') {
+              jumpToIndex(0);
+              return;
+            }
+            for (let i = 0; i < N; i++) {
+              if (ITEMS[i].k === dec) {
+                jumpToIndex(i);
+                return;
+              }
+            }
+          });
+        });
+
+        /* Arrows */
+        btnPrev.addEventListener('click', function () {
+          if (isOpen) return;
+          T = Math.round(T) - 1;
+        });
+
+        btnNext.addEventListener('click', function () {
+          if (isOpen) return;
+          T = Math.round(T) + 1;
+        });
+
+        /* Play ring & detail close */
+        playRing.addEventListener('click', function () {
+          openDetail();
+        });
+
+        detailClose.addEventListener('click', function () {
+          closeDetail();
+        });
+
+        /* Top bar back link & footer links */
+        backLink.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (isOpen) {
+            closeDetail();
+          } else {
+            jumpToIndex(6);
+          }
+        });
+
+        linkFb.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (!isOpen) jumpToIndex(0);
+        });
+
+        linkTw.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (!isOpen) jumpToIndex(6);
+        });
+
+        /* Keyboard */
+        window.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            if (isOpen) {
+              e.preventDefault();
+              closeDetail();
+            }
+            return;
+          }
+          if (isOpen) return;
+
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            T = Math.round(T) - 1;
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            T = Math.round(T) + 1;
+          } else if (e.key === 'Enter' && document.activeElement === document.body) {
+            e.preventDefault();
+            openDetail();
+          }
+        });
+
+        /* Wheel */
+        window.addEventListener(
+          'wheel',
+          function (e) {
+            if (isOpen) return;
+            e.preventDefault();
+            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            T += (delta / (ws + gap)) * 0.5;
+            if (wheelSnapTimer) clearTimeout(wheelSnapTimer);
+            wheelSnapTimer = setTimeout(function () {
+              T = Math.round(T);
+            }, 160);
+          },
+          { passive: false }
+        );
+
+        /* Drag on shelf */
+        shelfEl.addEventListener('pointerdown', function (e) {
+          if (isOpen) return;
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          dragDown = true;
+          isDragging = false;
+          wasDragged = false;
+          dragStartX = e.clientX;
+          dragT0 = T;
+          if (wheelSnapTimer) {
+            clearTimeout(wheelSnapTimer);
+            wheelSnapTimer = null;
+          }
+        });
+
+        window.addEventListener('pointermove', function (e) {
+          if (e.pointerType !== 'touch') {
+            if (!hasPointer) {
+              cx = e.clientX;
+              cy = e.clientY;
+              hasPointer = true;
+            }
+            mx = e.clientX;
+            my = e.clientY;
+
+            const target = e.target;
+            onBtn = !!(target && target.closest && target.closest('button, a'));
+          }
+
+          if (!dragDown || isOpen) return;
+          const dx = e.clientX - dragStartX;
+          if (!isDragging && Math.abs(dx) > 5) {
+            isDragging = true;
+            wasDragged = true;
+          }
+          if (isDragging) {
+            T = dragT0 - dx / (ws + gap);
+          }
+        });
+
+        function endDrag() {
+          if (!dragDown) return;
+          dragDown = false;
+          if (isDragging) {
+            isDragging = false;
+            T = Math.round(T);
+            setTimeout(function () {
+              wasDragged = false;
+            }, 50);
+          }
+        }
+
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+
+        document.addEventListener('pointerleave', function () {
+          hover = -1;
+          onBtn = false;
+        });
+
+        /* Resize & font load */
+        window.addEventListener('resize', measure);
+        measure();
+        requestAnimationFrame(function () {
+          updateTabIndicator();
+          requestAnimationFrame(function () {
+            tabsEl.classList.add('ready');
+          });
+        });
+
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () {
+            updateTabIndicator();
+          });
+        }
+
+        /* Single requestAnimationFrame loop */
+        let lastTime = performance.now();
+
+        function frame(now) {
+          const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+
+          /* 1. Spring scroll position */
+          const kSpring = isDragging ? 18 : 5.2;
+          const stepEase = reducedMotion ? 1 : 1 - Math.exp(-kSpring * dt);
+          const diffT = T - s;
+          if (Math.abs(diffT) < 1e-4) {
+            s = T;
+          } else {
+            s += diffT * stepEase;
+          }
+
+          /* Normalize s and T if drifted beyond ±4 full loops (shift by multiples of 36 so virtual indices stay identical) */
+          if (Math.abs(s - 18) > 4 * N) {
+            const shift = Math.round((s - 18) / TOTAL) * TOTAL;
+            if (shift !== 0) {
+              s -= shift;
+              T -= shift;
+              if (dragDown) dragT0 -= shift;
+            }
+          }
+
+          /* 2. Active caption & tab check */
+          const roundedIdx = mod(Math.round(s), N);
+          if (roundedIdx !== active) {
+            const dir = Math.sign(T - s) || 1;
+            setActive(roundedIdx, dir);
+          }
+
+          /* 3. Tilt toward cursor */
+          onCover =
+            hasPointer &&
+            !isOpen &&
+            Math.abs(T - s) < 0.3 &&
+            Math.abs(mx - W / 2) < 0.55 * d &&
+            Math.abs(my - shelfCenterY) < 0.55 * H;
+
+          const targetTiltY = onCover
+            ? ((mx - W / 2) / (0.55 * d)) * 9
+            : hasPointer
+              ? ((mx - W / 2) / W) * 5
+              : 0;
+          const targetTiltX = onCover ? -((my - shelfCenterY) / (H / 2)) * 6 : 0;
+
+          const tiltEase = reducedMotion ? 1 : 1 - Math.exp(-7 * dt);
+          tiltY += (targetTiltY - tiltY) * tiltEase;
+          tiltX += (targetTiltX - tiltX) * tiltEase;
+
+          /* 4. Layout all 36 paperbacks */
+          const liftEase = reducedMotion ? 1 : 1 - Math.exp(-12 * dt);
+          const cullLimit = W / 2 + 1.5 * d;
+          const extraSpread = d - ws + 1.6 * gap;
+
+          for (let i = 0; i < TOTAL; i++) {
+            const tapeObj = tapes[i];
+            const v = tapeObj.v;
+            const r = wrapRel(v - s);
+            const absR = Math.abs(r);
+            const x = r * (ws + gap) + extraSpread * B(r);
+
+            if (Math.abs(x) > cullLimit) {
+              tapeObj.el.style.visibility = 'hidden';
+              lifts[v] = 0;
+              continue;
+            }
+
+            tapeObj.el.style.visibility = 'visible';
+
+            const liftTarget = !isOpen && hover === v && absR > 0.5 ? 1 : 0;
+            const lDiff = liftTarget - lifts[v];
+            if (Math.abs(lDiff) < 1e-4) {
+              lifts[v] = liftTarget;
+            } else {
+              lifts[v] += lDiff * liftEase;
+            }
+
+            const o = smoothstep(Math.max(0, 1 - absR));
+            const ry = -90 * o + tiltY * o;
+            const rx = tiltX * o;
+            const rz = -4.5 * o;
+            const tz = o * 0.2 * H;
+            const ty = -o * 0.025 * H - lifts[v] * 0.045 * H;
+
+            tapeObj.el.style.transform =
+              'translate3d(' +
+              x.toFixed(2) +
+              'px,' +
+              ty.toFixed(2) +
+              'px,' +
+              tz.toFixed(2) +
+              'px) rotateZ(' +
+              rz.toFixed(3) +
+              'deg) rotateX(' +
+              rx.toFixed(3) +
+              'deg) rotateY(' +
+              ry.toFixed(3) +
+              'deg)';
+            tapeObj.el.style.zIndex = String(Math.round(100 - absR * 4));
+
+            tapeObj.sp.style.setProperty('--shade', (o * 0.55).toFixed(3));
+            tapeObj.cv.style.setProperty('--shade', ((1 - o) * 0.5).toFixed(3));
+          }
+
+          /* 5. Play ring */
+          const pScale = isOpen ? 0 : smoothstep(Math.max(0, 1 - Math.abs(T - s) * 3));
+          const px = W / 2 - 0.5 * d - 6;
+          const py = shelfCenterY + 0.36 * H;
+          playRing.style.transform =
+            'translate3d(' +
+            px.toFixed(1) +
+            'px,' +
+            py.toFixed(1) +
+            'px,0) scale(' +
+            pScale.toFixed(4) +
+            ')';
+          playRing.style.pointerEvents = pScale > 0.5 ? 'auto' : 'none';
+
+          /* 6. Custom cursor */
+          if (hasPointer) {
+            const curEase = reducedMotion ? 1 : 1 - Math.exp(-16 * dt);
+            cx += (mx - cx) * curEase;
+            cy += (my - cy) * curEase;
+            cursorEl.style.transform =
+              'translate3d(' + cx.toFixed(2) + 'px,' + cy.toFixed(2) + 'px,0)';
+
+            const showBtn = onBtn;
+            const showOpen = !isOpen && !showBtn && onCover;
+            const showSpine = !isOpen && !showBtn && !showOpen && hover !== -1;
+
+            cursorEl.classList.toggle('btn', showBtn);
+            cursorEl.classList.toggle('open', showOpen);
+            cursorEl.classList.toggle('spine', showSpine);
+          }
+
+          /* 7. Ink blot artwork reveal */
+          if (inkRunning) {
+            const elapsed = now - inkStart;
+            for (let i = 0; i < inkBlobs.length; i++) {
+              const b = inkBlobs[i];
+              const p = Math.max(0, Math.min(1, (elapsed - b.delay) / 1250));
+              const eased = 1 - Math.pow(1 - p, 3);
+              b.el.setAttribute('r', (eased * 720).toFixed(1));
+            }
+            if (elapsed >= 2400) {
+              inkRunning = false;
+            }
+          }
+
+          requestAnimationFrame(frame);
+        }
+
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>

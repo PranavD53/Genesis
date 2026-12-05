@@ -8,7 +8,7 @@ interface GlassPanelProps {
   onClick?: () => void;
 }
 
-/** A white sheet on the paper canvas: hairline border, barely-there shadow. */
+/** A printed card: paper stock with a ruled ink edge. Clickable cards lift on an offset in ink. */
 export const GlassPanel: React.FC<GlassPanelProps> = ({
   children,
   className = '',
@@ -26,9 +26,9 @@ export const GlassPanel: React.FC<GlassPanelProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative rounded-xl bg-surface border border-ink/10 shadow-sm shadow-ink/5 transition-colors duration-200 ${
+      className={`relative rounded-2xl bg-surface border-[1.5px] border-ink/80 transition-[transform,box-shadow,border-color] duration-200 ${
         paddingClasses[padding]
-      } ${hoverEffect ? 'hover:border-brand/40 cursor-pointer' : ''} ${className}`}
+      } ${hoverEffect ? 'cursor-pointer hover:-translate-x-px hover:-translate-y-px hover:border-ink hover:shadow-[4px_4px_0_0_rgb(var(--ink))]' : ''} ${className}`}
     >
       {children}
     </div>

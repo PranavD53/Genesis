@@ -56,7 +56,7 @@ export const ActivityLogView: React.FC = () => {
   }
 
   return (
-    <div className="w-full min-h-screen pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen pt-8 pb-16 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-3xl mx-auto space-y-8 text-left">
         <header className="space-y-2">
           <h1 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-ink">Activity log</h1>

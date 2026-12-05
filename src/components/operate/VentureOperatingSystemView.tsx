@@ -215,7 +215,7 @@ export const VentureOperatingSystemView: React.FC = () => {
 
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-8 text-left">
         {/* Header & Tier Badge */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

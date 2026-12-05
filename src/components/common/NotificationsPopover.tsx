@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion } from 'motion/react';
+import { transitions } from '../../design-system/tokens';
 import { AlertTriangle, Bell, CheckCheck, ExternalLink, Mail, RefreshCw } from 'lucide-react';
 import { useVenture } from '../../context/VentureContext';
 import { useAuth } from '../../context/AuthContext';
@@ -67,12 +69,13 @@ export const NotificationsPopover: React.FC<{
   };
 
   return (
-    <div
+    <motion.div
       ref={panelRef}
       role="dialog"
       aria-label="Business risk notifications"
       tabIndex={-1}
-      className="absolute right-0 mt-3 w-[calc(100vw-2rem)] max-w-[420px] max-h-[75vh] flex flex-col rounded-3xl bg-surface border border-ink/15 shadow-2xl overflow-hidden text-left z-50 animate-in fade-in slide-in-from-top-2"
+      {...transitions.popover}
+      className="absolute right-0 mt-3 w-[calc(100vw-2rem)] max-w-[420px] max-h-[75vh] flex flex-col origin-top-right rounded-2xl bg-surface border border-ink/10 shadow-xl shadow-ink/10 overflow-hidden text-left z-50"
     >
       <div className="p-4 border-b border-ink/10 bg-canvas/70 flex items-center justify-between gap-2">
         <div>
@@ -212,6 +215,6 @@ export const NotificationsPopover: React.FC<{
           </button>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 };

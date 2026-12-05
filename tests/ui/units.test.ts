@@ -5,6 +5,7 @@ import { chargeAmountInr, VENTURE_OS_PLANS } from '../../src/data/ventureOsCatal
 import { initialMockVentureState } from '../../src/data/mockVentureData';
 import { ventureDisplayName, workingTitle } from '../../src/services/ventureName';
 import { barLengths, leadingAmount } from '../../src/services/amount';
+import { buildStep, ringsFor } from '../../src/components/three/story';
 
 describe('parseMoney', () => {
   it.each([
@@ -138,5 +139,14 @@ describe('leadingAmount', () => {
     ['', '']
   ])('%s -> %s', (text, expected) => {
     expect(leadingAmount(text)).toBe(expected);
+  });
+});
+
+describe('Genesis Core orbits', () => {
+  it("shows the mark's two rings, adds one per part of the plan, and clears them for the bloom", () => {
+    expect(ringsFor('top', 5)).toBe(2);
+    expect([0, 0.2, 0.4, 0.6, 0.8, 1].map(p => ringsFor('how', buildStep(p)))).toEqual([2, 2, 3, 4, 5, 6]);
+    expect(ringsFor('nova', 0)).toBe(6);
+    expect(ringsFor('begin', 3)).toBe(0);
   });
 });

@@ -34,12 +34,17 @@ export default defineConfig(({ mode }) => {
       host: true
     },
     build: {
+      // The `three` chunk (~870 kB) loads only for the landing page's 3D stage, after the page itself.
+      chunkSizeWarningLimit: 900,
       rollupOptions: {
         output: {
           // Long-lived vendor chunks: app deploys don't invalidate cached libraries.
           manualChunks(id: string) {
             if (!id.includes('node_modules')) return undefined;
             if (/[\/]node_modules[\/](react|react-dom|scheduler)[\/]/.test(id)) return 'react';
+            if (/[\/]node_modules[\/](three|@react-three)[\/]/.test(id)) return 'three';
+            if (/[\/]node_modules[\/](gsap|lenis)[\/]/.test(id)) return 'scroll';
+            if (/[\/]node_modules[\/](motion|motion-dom|motion-utils|framer-motion)[\/]/.test(id)) return 'motion';
             if (id.includes('lucide-react')) return 'icons';
             if (id.includes('marked') || id.includes('dompurify')) return 'markdown';
             return undefined;

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { CheckCircle2, CreditCard, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useDialog } from '../../hooks/useDialog';
+import { transitions } from '../../design-system/tokens';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { chargeAmountInr } from '../../data/ventureOsCatalog';
 
@@ -52,8 +54,9 @@ export const PlanCheckoutDialog: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-      <div
+    <motion.div {...transitions.overlay} className="fixed inset-0 z-50 bg-coal/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+      <motion.div
+        {...transitions.rise}
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -130,7 +133,7 @@ export const PlanCheckoutDialog: React.FC<{
             <p className="text-xs text-faint text-center">Payments are processed securely by Razorpay.</p>
           </>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

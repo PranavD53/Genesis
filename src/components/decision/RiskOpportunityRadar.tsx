@@ -24,7 +24,7 @@ export const RiskOpportunityRadar: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Stage Header */}
         <div className="space-y-3">
@@ -55,7 +55,7 @@ export const RiskOpportunityRadar: React.FC = () => {
             </p>
           </GlassPanel>
 
-          <div className="p-4 rounded-2xl bg-caution/10 border border-caution/30 space-y-1.5">
+          <div className="p-4 rounded-2xl bg-surface border border-caution/30 space-y-1.5">
             <span className="text-xs font-bold text-caution flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
               Lean validation rule

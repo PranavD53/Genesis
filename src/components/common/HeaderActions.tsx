@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { transitions } from '../../design-system/tokens';
 import { Bell, Briefcase, ChevronDown, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import { useDialog } from '../../hooks/useDialog';
 import { useVenture } from '../../context/VentureContext';
@@ -63,20 +65,22 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ isLanding = false,
           >
             <Bell className="w-[18px] h-[18px]" aria-hidden="true" />
             {unreadNotificationCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-negative text-canvas text-[11px] font-bold flex items-center justify-center">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-negative text-on-brand text-[11px] font-bold flex items-center justify-center">
                 {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
               </span>
             )}
           </button>
-          {bellOpen && (
-            <NotificationsPopover
-              panelRef={bellPanelRef}
-              onOpenFeed={() => {
-                setBellOpen(false);
-                setStage('strategy');
-              }}
-            />
-          )}
+          <AnimatePresence>
+            {bellOpen && (
+              <NotificationsPopover
+                panelRef={bellPanelRef}
+                onOpenFeed={() => {
+                  setBellOpen(false);
+                  setStage('strategy');
+                }}
+              />
+            )}
+          </AnimatePresence>
         </div>
       )}
 
@@ -117,13 +121,15 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ isLanding = false,
             />
           </button>
 
+          <AnimatePresence>
           {accountOpen && (
-            <div
+            <motion.div
               ref={accountPanelRef}
               role="dialog"
               aria-label="Account"
               tabIndex={-1}
-              className="absolute right-0 top-full mt-2 z-50 w-64 rounded-xl bg-surface border border-ink/10 shadow-lg shadow-ink/10 p-1.5"
+              {...transitions.popover}
+              className="absolute right-0 top-full mt-2 z-50 w-64 origin-top-right rounded-xl bg-surface border border-ink/10 shadow-xl shadow-ink/10 p-1.5"
             >
               <div className="px-3 py-2.5 mb-1 border-b border-ink/10">
                 <p className="text-sm font-semibold text-ink truncate">{userDisplayName}</p>
@@ -135,7 +141,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ isLanding = false,
                   onClick={() => {
                     const first = businesses[0];
                     setAccountOpen(false);
-                    switchBusiness((first as any).id || first.startupDetails.name || 'default', 'overview');
+                    switchBusiness((first as any).id || first.startupDetails.name || 'default', 'library');
                   }}
                   className={menuItem}
                 >
@@ -162,8 +168,9 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ isLanding = false,
                 <LogOut className="w-4 h-4" aria-hidden="true" />
                 Sign out
               </button>
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
       ) : (
         <div className={`${accountOnMobile ? 'flex' : 'hidden sm:flex'} items-center gap-1.5 pl-2 ml-1 border-l border-ink/10`}>

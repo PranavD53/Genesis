@@ -3,6 +3,8 @@ import { AlertTriangle, RotateCcw, Home } from 'lucide-react';
 
 interface Props {
   children: ReactNode;
+  /** Shown instead of the full-page error screen, for a part of the page that can fail on its own. */
+  fallback?: ReactNode;
 }
 
 interface State {
@@ -33,6 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      if (this.props.fallback !== undefined) return this.props.fallback;
       return (
         <div className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center p-6 text-center">
           <div className="max-w-md w-full p-8 rounded-3xl bg-surface border border-negative/30 shadow-2xl space-y-6">

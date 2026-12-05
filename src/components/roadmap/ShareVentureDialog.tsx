@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Check, Copy, Link2, X } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useDialog } from '../../hooks/useDialog';
+import { transitions } from '../../design-system/tokens';
 import { apiFetch, ApiError } from '../../services/http';
 import { PrimaryButton } from '../ui/PrimaryButton';
 import { track } from '../../services/metrics';
@@ -64,13 +66,15 @@ export const ShareVentureDialog: React.FC<{ ventureId: string | null; ventureNam
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 print:hidden"
+    <motion.div
+      {...transitions.overlay}
+      className="fixed inset-0 z-50 bg-coal/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4 print:hidden"
       onMouseDown={e => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
+      <motion.div
+        {...transitions.rise}
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -157,7 +161,7 @@ export const ShareVentureDialog: React.FC<{ ventureId: string | null; ventureNam
             Turn off any existing link
           </button>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

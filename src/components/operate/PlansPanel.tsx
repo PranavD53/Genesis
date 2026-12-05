@@ -57,7 +57,7 @@ export const PlansPanel: React.FC<{
               onClick={() => handleSelectPlan(plan)}
               className={`w-full py-2 rounded-full text-xs font-bold transition-all ${
                 isSelected
-                  ? 'bg-positive text-canvas'
+                  ? 'bg-positive text-on-brand'
                   : 'bg-ink/10 hover:bg-brand hover:text-on-brand text-ink'
               }`}
             >

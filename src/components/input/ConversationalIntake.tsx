@@ -55,7 +55,7 @@ export const ConversationalIntake: React.FC = () => {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-28 pb-12 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-28 pb-12 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-4xl mx-auto flex-1 flex flex-col justify-between space-y-6 text-left">
         {/* Header & Live Extracted Summary Strip */}
         <div className="space-y-4">
@@ -81,7 +81,7 @@ export const ConversationalIntake: React.FC = () => {
 
           {/* Live Understanding Pills (No manual forms or checkboxes!) */}
           {userTurnCount > 0 && (
-            <div className="p-3.5 rounded-2xl bg-surface/90 border border-ink/10 space-y-2 animate-in fade-in duration-300">
+            <div className="p-3.5 rounded-2xl bg-surface/90 border border-ink/10 space-y-2 rise-in">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-brand font-bold flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-positive" />

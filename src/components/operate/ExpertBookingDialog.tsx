@@ -1,5 +1,7 @@
 import React, { useId } from 'react';
+import { motion } from 'motion/react';
 import { useDialog } from '../../hooks/useDialog';
+import { transitions } from '../../design-system/tokens';
 import { VettedExpert } from '../../data/ventureOsCatalog';
 
 /** Asks what the session should cover, then books (and pays, when Razorpay is configured). */
@@ -17,8 +19,9 @@ export const ExpertBookingDialog: React.FC<{
   const topicId = useId();
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-      <div
+    <motion.div {...transitions.overlay} className="fixed inset-0 z-50 bg-coal/50 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+      <motion.div
+        {...transitions.rise}
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -56,7 +59,7 @@ export const ExpertBookingDialog: React.FC<{
             {paying ? 'Opening Razorpay…' : paymentsEnabled ? `Book & Pay (${expert.rate})` : 'Confirm Booking Request'}
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

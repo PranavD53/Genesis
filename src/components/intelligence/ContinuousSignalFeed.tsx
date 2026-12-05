@@ -104,7 +104,7 @@ export const ContinuousSignalFeed: React.FC = () => {
   const unreadCount = signals.filter(s => !s.acknowledged).length;
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-20 px-4 sm:px-6 bg-canvas text-ink transition-colors duration-300">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-20 px-4 sm:px-6 text-ink transition-colors duration-300">
       <div className="w-full max-w-5xl mx-auto space-y-8 text-left">
         {/* Navigation & Stage Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-ink/10 pb-6">

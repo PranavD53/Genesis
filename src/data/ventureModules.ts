@@ -1,7 +1,7 @@
 import type { VentureEvolutionStage } from '../types/venture';
 
-/** A page of the venture workspace (everything except the landing page, intake and build screen). */
-export type ModuleStage = Exclude<VentureEvolutionStage, 'opening' | 'input-1' | 'trans-dna'>;
+/** A page of the venture workspace (everything except the landing page, intake, build screen and the library shelf). */
+export type ModuleStage = Exclude<VentureEvolutionStage, 'opening' | 'input-1' | 'trans-dna' | 'library'>;
 
 /** The workspace's pages in reading order, grouped by what the founder is doing. */
 export const MODULE_GROUPS: Array<{ title: string | null; items: Array<{ stage: ModuleStage; label: string }> }> = [

@@ -19,7 +19,7 @@ export const FinancialScenariosView: React.FC = () => {
   ];
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Stage Header */}
         <div className="space-y-3">
@@ -142,7 +142,7 @@ export const FinancialScenariosView: React.FC = () => {
               <TrendingUp className="w-4 h-4 text-brand" />
               Profit generation: revenue vs operating cost trajectory
             </h3>
-            <span className="text-xs px-2 py-0.5 rounded bg-ink/10 text-muted">
+            <span className="text-xs px-2 py-0.5 rounded bg-ink/5 text-muted">
               Payback: {profit.paybackPeriod || '2-3 Months'}
             </span>
           </div>

@@ -7,7 +7,7 @@ interface PrimaryButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   arrow?: boolean;
 }
 
-/** The full-width call-to-action button used in dialogs and forms. */
+/** The full-width call-to-action button used in dialogs and forms: a blue pill on an orange offset. */
 export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
   loading,
   arrow = true,
@@ -21,7 +21,7 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
     type={type}
     disabled={disabled || loading}
     aria-busy={loading || undefined}
-    className={`w-full min-h-[44px] py-3.5 rounded-full text-sm font-bold bg-brand text-on-brand hover:opacity-90 transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 ${className}`}
+    className={`riso-press w-full min-h-[44px] py-3.5 rounded-full border-2 border-ink text-sm font-bold bg-brand text-on-brand hover:bg-brand-hover flex items-center justify-center gap-2 disabled:opacity-50 ${className}`}
     {...rest}
   >
     {loading ? (

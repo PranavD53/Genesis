@@ -40,7 +40,7 @@ export const TextField: React.FC<TextFieldProps> = ({
     ? 'border-negative/60'
     : variant === 'code'
     ? 'border-brand/40'
-    : 'border-ink/15';
+    : 'border-ink/35';
   const sizing =
     variant === 'code'
       ? 'py-3 text-xl tracking-[0.4em] text-center font-bold focus:ring-2 focus:ring-brand/30'
@@ -48,7 +48,7 @@ export const TextField: React.FC<TextFieldProps> = ({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="text-xs text-muted block font-bold">
+      <label htmlFor={inputId} className="riso-label text-muted block">
         {label}
       </label>
       <div className="relative">
@@ -63,7 +63,7 @@ export const TextField: React.FC<TextFieldProps> = ({
           id={inputId}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
-          className={`w-full bg-canvas border ${border} rounded-xl ${Icon ? 'pl-10' : 'pl-4'} pr-4 ${sizing} text-ink focus:outline-none focus:border-brand ${className}`}
+          className={`w-full bg-canvas border-[1.5px] ${border} rounded-xl ${Icon ? 'pl-10' : 'pl-4'} pr-4 ${sizing} text-ink focus:outline-none focus:border-brand ${className}`}
           {...input}
         />
       </div>

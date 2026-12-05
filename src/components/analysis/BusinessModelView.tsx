@@ -47,7 +47,7 @@ export const BusinessModelView: React.FC = () => {
   const sustainability = bm.sustainableGrowth;
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Stage Header */}
         <div className="space-y-3">
@@ -193,7 +193,7 @@ export const BusinessModelView: React.FC = () => {
                         <span className="font-bold text-ink">
                           {res.name}
                         </span>
-                        <span className="text-xs px-1.5 py-0.5 rounded bg-ink/10 text-muted">
+                        <span className="text-xs px-1.5 py-0.5 rounded bg-ink/5 text-muted">
                           {res.category}
                         </span>
                       </div>

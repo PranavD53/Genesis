@@ -1,0 +1,6 @@
+{
+  "name": "Maren Ostrow — Novels 1952–1988",
+  "description": "Interactive vintage pulp-noir paperback bookshelf hero for crime novelist Maren Ostrow, featuring twelve novels from 1952 to 1988.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

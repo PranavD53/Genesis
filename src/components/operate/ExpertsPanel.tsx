@@ -75,7 +75,7 @@ export const ExpertsPanel: React.FC<{
                   {exp.category}
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs text-caution font-bold">
-                  <Star className="w-3 h-3 fill-amber-400" /> {exp.rating}
+                  <Star className="w-3 h-3 fill-accent text-accent" /> {exp.rating}
                 </span>
               </div>
 

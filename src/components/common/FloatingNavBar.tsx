@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useDialog } from '../../hooks/useDialog';
 import { useVenture } from '../../context/VentureContext';
 import { useAuth } from '../../context/AuthContext';
@@ -6,6 +7,18 @@ import { Home, Menu, X, LogOut, Settings } from 'lucide-react';
 import { isSupabaseConfigured } from '../../services/api';
 import { ventureDisplayName } from '../../services/ventureName';
 import { HeaderActions } from './HeaderActions';
+import { GenesisLogo } from './GenesisMark';
+import { motion as motionTokens } from '../../design-system/tokens';
+
+export const LANDING_LINKS = [
+  { id: 'how', label: 'How it works' },
+  { id: 'plan', label: 'The plan' },
+  { id: 'nova', label: 'Nova' },
+  { id: 'faq', label: 'FAQ' }
+];
+
+// Native scrolling: the landing page no longer loads a smooth-scroll library.
+const scrollToLandingSection = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
 /** Top bar of the landing page, the intake chat and the build screen (the workspace has its own). */
 export const FloatingNavBar: React.FC = () => {
@@ -14,12 +27,13 @@ export const FloatingNavBar: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerPanelRef = useDialog<HTMLDivElement>(drawerOpen, () => setDrawerOpen(false), { trapFocus: false });
 
+  const isLandingPage = currentStage === 'opening';
+
   const handleSignOut = async () => {
     await signOut();
     resetVenture('opening');
   };
 
-  const isLandingPage = currentStage === 'opening';
   const activeVentureName = ventureDisplayName(venture.startupDetails, '');
   const userDisplayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Founder';
   const stageLabel = currentStage === 'input-1' ? 'Describe your idea' : 'Building your venture';
@@ -39,75 +53,45 @@ export const FloatingNavBar: React.FC = () => {
   const scrollToSection = (id: string) => {
     if (!isLandingPage) {
       setStage('opening');
-      setTimeout(() => {
-        const el = document.getElementById(id);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
+      setTimeout(() => scrollToLandingSection(id), 150);
     } else {
-      const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      scrollToLandingSection(id);
     }
   };
 
-  const landingLinks = [
-    { id: 'workflow', label: 'How Genesis works' },
-    { id: 'capabilities', label: 'Intelligence' },
-    { id: 'architecture', label: 'Workflow' },
-    { id: 'contrast', label: 'About' }
-  ];
-
   return (
-    <header className="fixed top-4 sm:top-6 left-0 right-0 z-50 px-4 sm:px-8 flex justify-center print:hidden">
-      <div className="w-full max-w-6xl bg-surface/95 backdrop-blur rounded-full pl-4 pr-3 sm:pl-6 sm:pr-4 py-2.5 sm:py-3 shadow-sm shadow-ink/5 border border-ink/10 flex items-center justify-between gap-3 transition-colors duration-300">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => setStage('opening')}
-            className="flex items-center gap-3 rounded-lg"
-            aria-label="Genesis home"
-          >
-            <span
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-brand text-on-brand font-display text-lg font-semibold flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              G
-            </span>
-            <span className="text-left">
-              <span className="font-display font-semibold text-base sm:text-lg text-ink leading-none block">Genesis</span>
-              <span className="hidden sm:block whitespace-nowrap text-xs text-muted mt-0.5">Venture intelligence</span>
-            </span>
-          </button>
+    <header className="glass-bar fixed top-0 inset-x-0 z-50 border-b border-ink/10 print:hidden">
+      <div className="max-w-[88rem] mx-auto h-16 px-4 sm:px-8 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <GenesisLogo drawIn={isLandingPage} onClick={() => setStage('opening')} />
 
           {!isLandingPage && activeVentureName && (
-            <div className="hidden lg:flex items-center gap-2 pl-2 min-w-0">
-              <span
-                className="max-w-[200px] truncate px-3 py-1 rounded-full text-xs bg-canvas text-muted border border-ink/10"
-                title={activeVentureName}
-              >
+            <div className="hidden lg:flex items-center gap-2 pl-4 border-l border-ink/10 min-w-0">
+              <span className="max-w-[220px] truncate text-sm text-muted" title={activeVentureName}>
                 {activeVentureName}
               </span>
               {isSupabaseConfigured() && (
-                <span className="hidden xl:inline-flex px-2.5 py-0.5 rounded-full text-xs text-brand bg-brand/10">Private</span>
+                <span className="hidden xl:inline-flex px-2 py-0.5 rounded-md text-xs text-brand bg-brand/10">Private</span>
               )}
             </div>
           )}
         </div>
 
         {isLandingPage ? (
-          <nav aria-label="Sections" className="hidden xl:flex items-center gap-7 whitespace-nowrap">
-            {landingLinks.map(link => (
+          <nav aria-label="Sections" className="hidden xl:flex items-center gap-8 whitespace-nowrap">
+            {LANDING_LINKS.map(link => (
               <button
                 key={link.id}
                 type="button"
                 onClick={() => scrollToSection(link.id)}
-                className="text-sm font-medium text-body hover:text-brand transition-colors"
+                className="relative py-1 text-sm text-body hover:text-ink transition-colors after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-px after:bg-accent after:origin-left after:scale-x-0 hover:after:scale-x-100 after:transition-transform after:duration-300 after:ease-out"
               >
                 {link.label}
               </button>
             ))}
           </nav>
         ) : (
-          <span className="hidden lg:inline text-sm font-medium text-muted">{stageLabel}</span>
+          <span className="hidden lg:inline text-sm text-muted">{stageLabel}</span>
         )}
 
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -117,9 +101,9 @@ export const FloatingNavBar: React.FC = () => {
             <button
               type="button"
               onClick={handleStartVenture}
-              className="hidden sm:inline-flex items-center gap-2 ml-1 px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap bg-brand text-on-brand hover:bg-brand-hover transition-colors shrink-0"
+              className="hidden sm:inline-flex items-center ml-1 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap bg-brand text-on-brand hover:bg-brand-hover transition-colors shrink-0"
             >
-              Start a venture
+              Build your venture
             </button>
           ) : (
             <button
@@ -145,111 +129,117 @@ export const FloatingNavBar: React.FC = () => {
         </div>
       </div>
 
-      {drawerOpen && (
-        <div
-          ref={drawerPanelRef}
-          role="dialog"
-          aria-label="Menu"
-          tabIndex={-1}
-          className={`${drawerOnly} absolute top-full mt-2 right-6 w-72 max-w-[calc(100vw-3rem)] bg-surface rounded-2xl p-4 shadow-lg shadow-ink/10 border border-ink/10 space-y-4 z-50`}
-        >
-          <div className="pb-3 border-b border-ink/10">
-            {user ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2.5 overflow-hidden">
-                  <div className="w-8 h-8 rounded-full bg-brand flex items-center justify-center text-sm font-semibold text-on-brand shrink-0">
-                    {userDisplayName.charAt(0).toUpperCase()}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.div
+            ref={drawerPanelRef}
+            role="dialog"
+            aria-label="Menu"
+            tabIndex={-1}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: motionTokens.duration.base, ease: motionTokens.ease }}
+            className={`${drawerOnly} absolute top-full mt-2 right-4 sm:right-8 w-72 max-w-[calc(100vw-2rem)] bg-surface rounded-xl p-4 shadow-xl shadow-ink/10 border border-ink/10 space-y-4 z-50`}
+          >
+            <div className="pb-3 border-b border-ink/10">
+              {user ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2.5 overflow-hidden">
+                    <div className="w-8 h-8 rounded-full bg-brand flex items-center justify-center text-sm font-semibold text-on-brand shrink-0">
+                      {userDisplayName.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="truncate">
+                      <p className="text-sm font-semibold text-ink truncate">{userDisplayName}</p>
+                      <p className="text-xs text-muted truncate">{user.email}</p>
+                    </div>
                   </div>
-                  <div className="truncate">
-                    <p className="text-sm font-semibold text-ink truncate">{userDisplayName}</p>
-                    <p className="text-xs text-muted truncate">{user.email}</p>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        openAccountSettings();
+                      }}
+                      className="py-2 px-3 rounded-lg text-sm font-medium text-ink bg-ink/5 hover:bg-ink/10 flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Settings className="w-4 h-4" aria-hidden="true" />
+                      Settings
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setDrawerOpen(false);
+                        await handleSignOut();
+                      }}
+                      className="py-2 px-3 rounded-lg text-sm font-medium text-negative bg-negative/10 hover:bg-negative/15 flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <LogOut className="w-4 h-4" aria-hidden="true" />
+                      Sign out
+                    </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1">
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => {
+                      openAuthModal('signin');
                       setDrawerOpen(false);
-                      openAccountSettings();
                     }}
-                    className="py-2 px-3 rounded-lg text-sm font-semibold text-ink bg-ink/5 hover:bg-ink/10 flex items-center justify-center gap-1.5 transition-colors"
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-ink bg-ink/5 hover:bg-ink/10 transition-colors"
                   >
-                    <Settings className="w-4 h-4" aria-hidden="true" />
-                    Settings
+                    Sign in
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
+                    onClick={() => {
+                      openAuthModal('register');
                       setDrawerOpen(false);
-                      await handleSignOut();
                     }}
-                    className="py-2 px-3 rounded-lg text-sm font-semibold text-negative bg-negative/10 hover:bg-negative/15 flex items-center justify-center gap-1.5 transition-colors"
+                    className="px-4 py-2 rounded-lg text-sm font-medium bg-brand text-on-brand hover:bg-brand-hover transition-colors"
                   >
-                    <LogOut className="w-4 h-4" aria-hidden="true" />
-                    Sign out
+                    Create account
                   </button>
                 </div>
-              </div>
+              )}
+            </div>
+
+            {isLandingPage ? (
+              <nav aria-label="Sections" className="space-y-0.5">
+                {LANDING_LINKS.map(link => (
+                  <button
+                    key={link.id}
+                    type="button"
+                    onClick={() => {
+                      scrollToSection(link.id);
+                      setDrawerOpen(false);
+                    }}
+                    className="block w-full text-left px-3 py-2 text-sm text-body hover:bg-ink/5 rounded-lg"
+                  >
+                    {link.label}
+                  </button>
+                ))}
+              </nav>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    openAuthModal('signin');
-                    setDrawerOpen(false);
-                  }}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold text-ink bg-ink/5 hover:bg-ink/10 transition-colors"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    openAuthModal('register');
-                    setDrawerOpen(false);
-                  }}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-brand text-on-brand hover:bg-brand-hover transition-colors"
-                >
-                  Create account
-                </button>
-              </div>
+              <p className="px-3 text-sm text-muted">{stageLabel}</p>
             )}
-          </div>
 
-          {isLandingPage ? (
-            <nav aria-label="Sections" className="space-y-0.5">
-              {landingLinks.map(link => (
-                <button
-                  key={link.id}
-                  type="button"
-                  onClick={() => {
-                    scrollToSection(link.id);
-                    setDrawerOpen(false);
-                  }}
-                  className="block w-full text-left px-3 py-2 text-sm font-medium text-body hover:bg-ink/5 rounded-lg"
-                >
-                  {link.label}
-                </button>
-              ))}
-            </nav>
-          ) : (
-            <p className="px-3 text-sm font-medium text-muted">{stageLabel}</p>
-          )}
-
-          <div className="pt-3 border-t border-ink/10">
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerOpen(false);
-                handleStartVenture();
-              }}
-              className="flex items-center justify-center w-full py-2.5 rounded-lg text-sm font-semibold bg-brand text-on-brand hover:bg-brand-hover transition-colors"
-            >
-              Start a venture
-            </button>
-          </div>
-        </div>
-      )}
+            <div className="pt-3 border-t border-ink/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  handleStartVenture();
+                }}
+                className="flex items-center justify-center w-full py-2.5 rounded-full text-sm font-medium bg-brand text-on-brand hover:bg-brand-hover transition-colors"
+              >
+                Build your venture
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 };

@@ -20,7 +20,7 @@ export const MarketAnalysisView: React.FC = () => {
   const locations = mkt.recommendedLocations || [];
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Stage Header */}
         <div className="space-y-3">
@@ -40,7 +40,7 @@ export const MarketAnalysisView: React.FC = () => {
             <span className="text-xs text-brand">
               Genesis market signal
             </span>
-            <span className="text-xs px-2 py-0.5 rounded bg-ink/10 text-muted">
+            <span className="text-xs px-2 py-0.5 rounded bg-ink/5 text-muted">
               AI analysis
             </span>
           </div>
@@ -154,7 +154,7 @@ export const MarketAnalysisView: React.FC = () => {
                 <TrendingUp className="w-4 h-4 text-brand" />
                 Market trajectory & demand signal
               </h3>
-              <span className="text-xs px-2 py-0.5 rounded bg-ink/10 text-muted">
+              <span className="text-xs px-2 py-0.5 rounded bg-ink/5 text-muted">
                 [Projected CAGR {mkt.cagr || '16%+'}]
               </span>
             </div>
@@ -172,7 +172,7 @@ export const MarketAnalysisView: React.FC = () => {
                           ? 'bg-brand text-on-brand font-bold shadow-lg'
                           : idx === 1
                           ? 'bg-ink/20 text-ink'
-                          : 'bg-ink/10 text-muted'
+                          : 'bg-ink/5 text-muted'
                       }`}
                     >
                       <span>{point.year}</span>
@@ -193,7 +193,7 @@ export const MarketAnalysisView: React.FC = () => {
                 <Target className="w-4 h-4 text-brand" />
                 Market entry & incumbent gaps
               </h3>
-              <span className="text-xs px-2 py-0.5 rounded bg-ink/10 text-muted">
+              <span className="text-xs px-2 py-0.5 rounded bg-ink/5 text-muted">
                 [Timing: {mkt.attractivenessAssessment ? 'Strong' : 'Active'}]
               </span>
             </div>

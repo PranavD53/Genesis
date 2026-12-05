@@ -76,7 +76,7 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
   ];
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 bg-canvas text-ink">
+    <div className="w-full min-h-screen flex flex-col justify-between pt-8 pb-16 px-4 sm:px-6 text-ink">
       <div className="w-full max-w-6xl mx-auto space-y-10 text-left">
         {/* Header */}
         <div className="space-y-3">
@@ -119,7 +119,7 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
 
           {/* India Specific Support Card */}
           {kit?.indiaSupport?.isApplicable && (
-            <div className="p-5 rounded-2xl bg-positive/10 border border-positive/30 space-y-3">
+            <div className="p-5 rounded-2xl bg-surface border border-positive/30 space-y-3">
               <div className="flex items-center gap-2 text-positive">
                 <Flag className="w-4 h-4 shrink-0" />
                 <h3 className="text-sm font-bold">6. India Startup India & DPIIT support</h3>
@@ -129,7 +129,7 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {kit.indiaSupport.schemes.map((s, i) => (
-                  <span key={i} className="px-2 py-0.5 rounded bg-positive/20 text-positive text-xs font-bold">
+                  <span key={i} className="px-2 py-0.5 rounded bg-positive/10 text-positive text-xs font-bold">
                     {s}
                   </span>
                 ))}
@@ -185,7 +185,7 @@ export const ResourcesAndLaunchKitView: React.FC = () => {
                     <span className={`text-sm font-bold ${acc.completed ? 'line-through text-muted' : 'text-ink'}`}>
                       {acc.accountName}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-ink/10 text-muted shrink-0">
+                    <span className="text-xs px-2 py-0.5 rounded bg-ink/5 text-muted shrink-0">
                       {acc.priority}
                     </span>
                   </div>

@@ -89,6 +89,7 @@ export type VentureEvolutionStage =
   | 'opening'
   | 'input-1'
   | 'trans-dna'
+  | 'library'
   | 'overview'
   | 'dna'
   | 'market'

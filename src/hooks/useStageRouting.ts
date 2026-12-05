@@ -12,11 +12,13 @@ import { MODULE_LABELS, ModuleStage, isModuleStage } from '../data/ventureModule
  * bookmarks work:
  *   /                          landing
  *   /start                     intake chat
+ *   /venture/library?v=<id>    the shelf of one venture's books
  *   /venture/<stage>?v=<id>    a module of one venture
  * The venture id lives in the query string so ids containing dots never look like file names.
  */
 
-const MODULE_STAGES = Object.keys(MODULE_LABELS) as ModuleStage[];
+// Every page that belongs to one venture: the library shelf and its modules.
+const MODULE_STAGES: VentureEvolutionStage[] = ['library', ...(Object.keys(MODULE_LABELS) as ModuleStage[])];
 
 interface Route {
   stage: VentureEvolutionStage;
@@ -168,8 +170,8 @@ export function useStageRouting(): void {
         ? 'Describe your idea · Genesis'
         : currentStage === 'trans-dna'
         ? 'Building your venture… · Genesis'
-        : section
-        ? `${section}${name ? ` · ${name}` : ''} · Genesis`
-        : 'Genesis Venture OS';
+        : section || currentStage === 'library'
+        ? `${section || 'Library'}${name ? ` · ${name}` : ''} · Genesis`
+        : 'Genesis · Where ideas become enterprises';
   }, [currentStage, name]);
 }

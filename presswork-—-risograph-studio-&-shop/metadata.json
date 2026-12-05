@@ -1,0 +1,6 @@
+{
+  "name": "PRESSWORK — Risograph Studio & Shop",
+  "description": "Witty print-studio homepage whose hero clip is re-printed by a shader into two inks on cream paper, with halftone stickers, tape, crop marks, a shop and a print-run estimator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

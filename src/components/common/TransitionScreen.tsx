@@ -53,24 +53,22 @@ export const TransitionScreen: React.FC<TransitionScreenProps> = ({
       role="status"
       aria-live="polite"
       aria-busy={waitWhile}
-      className="fixed inset-0 z-50 bg-canvas flex flex-col items-center justify-center p-6 text-center transition-opacity duration-300"
+      className="fixed inset-0 z-50 bg-canvas backdrop-blur-2xl flex flex-col items-center justify-center p-6 text-center transition-opacity duration-300"
     >
-      {/* Background Soft Glow */}
-      <div className="absolute w-[300px] h-[300px] bg-brand/10 rounded-full blur-[100px] pointer-events-none" />
-
-      {/* Fast Pulsing Engine Core Indicator */}
-      <div className="relative mb-6 w-14 h-14 flex items-center justify-center" aria-hidden="true">
-        <div className="absolute inset-0 rounded-full border border-brand/40 animate-spin-slow" />
-        <div className="w-4 h-4 rounded-full bg-brand animate-ping" />
+      {/* The Genesis core, warming up: amber light inside two turning rings. */}
+      <div className="absolute w-[420px] h-[420px] bg-accent/15 rounded-full blur-[110px] pointer-events-none" />
+      <div className="relative mb-8 w-24 h-24 flex items-center justify-center" aria-hidden="true">
+        <div className="absolute inset-0 rounded-full border border-accent/30 border-t-accent animate-spin-slow" />
+        <div className="absolute inset-3 rounded-full border border-accent/20 border-b-accent/80 animate-[spin_9s_linear_infinite_reverse]" />
+        <div className="w-7 h-7 rounded-full bg-accent shadow-[0_0_40px_rgb(var(--accent)/0.6)] animate-pulse-slow" />
       </div>
 
-      {/* Short AI Status Line */}
-      <h2 className="text-sm font-medium text-ink">
+      <h2 className="font-display text-3xl sm:text-4xl text-ink max-w-xl leading-tight">
         {label}
       </h2>
 
       {quote && (
-        <p className="mt-3 text-xs text-muted max-w-md leading-relaxed">
+        <p className="mt-3 text-sm text-muted max-w-md leading-relaxed">
           {quote}
         </p>
       )}
@@ -110,7 +108,7 @@ export const TransitionScreen: React.FC<TransitionScreenProps> = ({
 
       {waitWhile && (
         <div className="relative mt-8 flex flex-col items-center gap-3">
-          <span className="text-xs text-muted" aria-hidden="true">
+          <span className="font-mono text-xs text-muted" aria-hidden="true">
             {mm}:{ss} elapsed · usually 30 seconds to 2 minutes
           </span>
           {onCancel && (

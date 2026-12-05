@@ -352,7 +352,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setVenture(prev => ({ ...prev, currentStage: stage }));
   };
 
-  const switchBusiness = (businessId: string, targetStage: VentureEvolutionStage = 'overview') => {
+  const switchBusiness = (businessId: string, targetStage: VentureEvolutionStage = 'library') => {
     const found = businesses.find(b => getBusinessId(b) === businessId);
     if (!found) return;
     setActiveBusinessId(businessId);
@@ -557,7 +557,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
       );
       if (generation !== generationRef.current) return; // cancelled meanwhile
 
-      const finalized: VentureState = { ...updatedVenture, currentStage: 'overview' };
+      const finalized: VentureState = { ...updatedVenture, currentStage: 'library' };
       clearDraft(user?.id);
       track('venture_built', { props: { signedIn: Boolean(user?.id) } });
       syncActiveVentureUpdate(finalized);
@@ -873,7 +873,7 @@ export const VentureProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const loadDemoVenture = () => {
     const demo: VentureState = {
       ...initialMockVentureState,
-      currentStage: 'overview'
+      currentStage: 'library'
     };
     (demo as any).id = `demo_${Date.now()}`;
     syncActiveVentureUpdate(demo);

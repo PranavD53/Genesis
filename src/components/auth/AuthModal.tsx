@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'motion/react';
 import { useDialog } from '../../hooks/useDialog';
 import { useAuth } from '../../context/AuthContext';
+import { transitions } from '../../design-system/tokens';
 import { X, Mail, Lock, User, Phone, Globe, CheckCircle2, AlertCircle, ShieldCheck, KeyRound } from 'lucide-react';
 import { TextField } from '../ui/TextField';
 import { PrimaryButton } from '../ui/PrimaryButton';
@@ -254,13 +256,15 @@ export const AuthModal: React.FC = () => {
     }`;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-canvas/85 backdrop-blur-md animate-in fade-in duration-200"
+    <motion.div
+      {...transitions.overlay}
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-canvas/85 backdrop-blur-md"
       onMouseDown={e => {
         if (e.target === e.currentTarget) closeAuthModal();
       }}
     >
-      <div
+      <motion.div
+        {...transitions.rise}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -546,7 +550,7 @@ export const AuthModal: React.FC = () => {
           </div>
           <span className="text-xs text-faint">Genesis Auth</span>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };

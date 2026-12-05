@@ -57,15 +57,15 @@ describe('URL routing', () => {
     expect(window.location.pathname).toBe('/start');
 
     await user.click(screen.getByText('demo'));
-    await waitFor(() => expect(window.location.pathname).toBe('/venture/overview'));
+    await waitFor(() => expect(window.location.pathname).toBe('/venture/library'));
     expect(new URLSearchParams(window.location.search).get('v')).toMatch(/^demo_/);
-    expect(document.title).toContain('Overview');
+    expect(document.title).toContain('Library');
 
     await user.click(screen.getByText('market'));
     expect(window.location.pathname).toBe('/venture/market');
 
     await goBack();
-    expect(screen.getByTestId('stage').textContent).toBe('overview');
+    expect(screen.getByTestId('stage').textContent).toBe('library');
     await goBack();
     expect(screen.getByTestId('stage').textContent).toBe('input-1');
   });

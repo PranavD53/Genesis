@@ -1,10 +1,11 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { MotionConfig, motion } from 'motion/react';
+import { motion as motionTokens } from './design-system/tokens';
 import { ThemeProvider } from './context/ThemeContext';
 import { VentureProvider, useVenture } from './context/VentureContext';
 import { FloatingNavBar } from './components/common/FloatingNavBar';
-import { VentureModuleNav } from './components/common/VentureModuleNav';
 import { TransitionScreen } from './components/common/TransitionScreen';
-import { FocusedOpeningScreen } from './components/opening/FocusedOpeningScreen';
+import { PressLanding } from './components/landing/PressLanding';
 import { AuthProvider } from './context/AuthContext';
 import { AuthModal } from './components/auth/AuthModal';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -16,6 +17,7 @@ import { isModuleStage } from './data/ventureModules';
 // Stage views are code-split: the landing screen loads first, the rest on demand (and prefetched when idle).
 const loaders = {
   ConversationalIntake: () => import('./components/input/ConversationalIntake'),
+  VentureLibrary: () => import('./components/library/VentureLibrary'),
   VentureOverview: () => import('./components/overview/VentureOverview'),
   BusinessDNAOrbit: () => import('./components/venture/BusinessDNAOrbit'),
   MarketAnalysisView: () => import('./components/analysis/MarketAnalysisView'),
@@ -37,6 +39,7 @@ const SharedVentureView = lazy(() =>
   import('./components/share/SharedVentureView').then(m => ({ default: m.SharedVentureView }))
 );
 const ConversationalIntake = lazy(() => loaders.ConversationalIntake().then(m => ({ default: m.ConversationalIntake })));
+const VentureLibrary = lazy(() => loaders.VentureLibrary().then(m => ({ default: m.VentureLibrary })));
 const VentureOverview = lazy(() => loaders.VentureOverview().then(m => ({ default: m.VentureOverview })));
 const BusinessDNAOrbit = lazy(() => loaders.BusinessDNAOrbit().then(m => ({ default: m.BusinessDNAOrbit })));
 const MarketAnalysisView = lazy(() => loaders.MarketAnalysisView().then(m => ({ default: m.MarketAnalysisView })));
@@ -69,13 +72,13 @@ function usePrefetchViews() {
 
 const ViewFallback: React.FC = () => (
   <div role="status" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-4" aria-label="Loading">
-    <div className="h-8 w-2/5 rounded-xl bg-ink/5 animate-pulse" />
+    <div className="h-10 w-2/5 rounded-lg bg-sand/40 animate-pulse" />
     <div className="grid gap-4 sm:grid-cols-3">
       {[0, 1, 2].map(i => (
-        <div key={i} className="h-32 rounded-2xl bg-ink/5 animate-pulse" />
+        <div key={i} className="h-32 rounded-xl bg-sand/30 animate-pulse" />
       ))}
     </div>
-    <div className="h-64 rounded-2xl bg-ink/5 animate-pulse" />
+    <div className="h-64 rounded-xl bg-sand/30 animate-pulse" />
     <span className="sr-only">Loading…</span>
   </div>
 );
@@ -95,8 +98,15 @@ const MainContent: React.FC = () => {
   return (
     <main id="main-content" tabIndex={-1} className="relative z-10 min-h-screen focus:outline-none">
       <Suspense fallback={<ViewFallback />}>
-      {/* 1. Landing Page (Kept as is) */}
-      {currentStage === 'opening' && <FocusedOpeningScreen />}
+      {/* Each screen fades in. Opacity only: a transform here would trap the landing's fixed 3D stage and pinned sections. */}
+      <motion.div
+        key={currentStage}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: motionTokens.duration.slow, ease: motionTokens.ease }}
+      >
+      {/* 1. Landing page */}
+      {currentStage === 'opening' && <PressLanding />}
 
       {/* 2. Prompt-Driven Conversational Intake (No checkboxes or manual forms) */}
       {currentStage === 'input-1' && <ConversationalIntake />}
@@ -110,11 +120,14 @@ const MainContent: React.FC = () => {
           waitWhile={isProcessing}
           steps={BUILD_STEPS}
           onCancel={cancelGeneration}
-          onComplete={() => setStage('overview')}
+          onComplete={() => setStage('library')}
         />
       )}
 
-      {/* 3. Venture Operating System Modules */}
+      {/* 3. The library: every module is a book on a shelf */}
+      {currentStage === 'library' && <VentureLibrary />}
+
+      {/* 4. Venture Operating System Modules */}
       {currentStage === 'overview' && <VentureOverview />}
       {currentStage === 'dna' && <BusinessDNAOrbit />}
       {currentStage === 'market' && <MarketAnalysisView />}
@@ -129,6 +142,7 @@ const MainContent: React.FC = () => {
       {currentStage === 'roadmap' && <FinalVentureArtifact />}
       {currentStage === 'strategy' && <ContinuousSignalFeed />}
       {currentStage === 'activity' && <ActivityLogView />}
+      </motion.div>
       </Suspense>
     </main>
   );
@@ -136,24 +150,22 @@ const MainContent: React.FC = () => {
 
 const AppLayout: React.FC = () => {
   const { currentStage } = useVenture();
-  const [navOpen, setNavOpen] = useState(false);
-  const closeNav = useCallback(() => setNavOpen(false), []);
   usePrefetchViews();
   useStageRouting();
 
   return (
-    <div className="relative min-h-screen font-sans text-ink bg-canvas transition-colors duration-300 overflow-x-clip">
+    <div className="relative min-h-screen font-sans text-ink transition-colors duration-300 overflow-x-clip">
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
       {isModuleStage(currentStage) ? (
         <>
-          <VentureModuleNav sheetOpen={navOpen} onCloseSheet={closeNav} />
-          <div className="lg:pl-64 print:pl-0">
-            <WorkspaceTopBar onOpenNav={() => setNavOpen(true)} />
-            <MainContent />
-          </div>
+          <WorkspaceTopBar />
+          <MainContent />
         </>
+      ) : currentStage === 'library' || currentStage === 'opening' ? (
+        // The library and the landing page bring their own top bars.
+        <MainContent />
       ) : (
         <>
           <FloatingNavBar />
@@ -190,7 +202,10 @@ export function App() {
       <ThemeProvider>
         <AuthProvider>
           <VentureProvider>
-            <AppLayout />
+            {/* Visitors who ask for reduced motion get instant changes everywhere Motion animates. */}
+            <MotionConfig reducedMotion="user">
+              <AppLayout />
+            </MotionConfig>
           </VentureProvider>
         </AuthProvider>
       </ThemeProvider>

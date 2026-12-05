@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { useDialog } from '../../hooks/useDialog';
 import { useAuth } from '../../context/AuthContext';
+import { transitions } from '../../design-system/tokens';
 import { useVenture } from '../../context/VentureContext';
 import {
   fetchDecryptedProfile,
@@ -111,13 +113,15 @@ export const AccountSettingsModal: React.FC = () => {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-canvas/85 backdrop-blur-md animate-in fade-in duration-200"
+    <motion.div
+      {...transitions.overlay}
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4 bg-canvas/85 backdrop-blur-md"
       onMouseDown={e => {
         if (e.target === e.currentTarget) closeSettings();
       }}
     >
-      <div
+      <motion.div
+        {...transitions.rise}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -322,7 +326,7 @@ export const AccountSettingsModal: React.FC = () => {
                   type="button"
                   disabled={isDeleting}
                   onClick={handleDeleteAccount}
-                  className="flex-1 py-2.5 rounded-lg text-sm font-bold bg-red-600 hover:bg-red-700 text-white shadow-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-lg text-sm font-bold bg-negative hover:opacity-90 text-on-brand shadow-md flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
                 >
                   {isDeleting ? <RefreshCw className="w-4 h-4 animate-spin" /> : 'Yes, Delete Permanently'}
                 </button>
@@ -338,7 +342,7 @@ export const AccountSettingsModal: React.FC = () => {
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 };
